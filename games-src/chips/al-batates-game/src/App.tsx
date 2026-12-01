@@ -104,7 +104,7 @@ function getTelegramPlayerName(): string {
   } catch {
     // Ignore outside Telegram
   }
-  return 'لاعب';
+  return 'أنت';
 }
 
 function getInitialRoomCodeFromUrl(): string {
@@ -268,6 +268,7 @@ function createTrayWithBombs(bombIndices: number[]): TrayCell[] {
 
 export default function App() {
   const initialRoomCode = useMemo(() => getInitialRoomCodeFromUrl(), []);
+  const clientId = useMemo(() => getStableClientId(), []);
 
   const [screen, setScreen] = useState<Screen>(() =>
     initialRoomCode ? 'online_lobby' : 'home'
@@ -277,7 +278,6 @@ export default function App() {
   );
   const [settings, setSettings] = useState<PotatoSettings>(loadSavedSettings);
   const [playerName, setPlayerName] = useState<string>(getTelegramPlayerName);
-  const [connectingOnline, setConnectingOnline] = useState<boolean>(false);
   const [downloadingZip, setDownloadingZip] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -300,7 +300,6 @@ export default function App() {
   const [revealTimer, setRevealTimer] = useState<number>(REVEAL_DURATION_SEC);
 
   const [isResolvingPick, setIsResolvingPick] = useState<boolean>(false);
-  const [pendingOnlinePick, setPendingOnlinePick] = useState<number | null>(null);
   const [shakingTray, setShakingTray] = useState<'blue' | 'red' | null>(null);
   const [withdrawnByMe, setWithdrawnByMe] = useState<boolean>(false);
   const [withdrawnByOpponent, setWithdrawnByOpponent] =
@@ -468,17 +467,8 @@ export default function App() {
       const ws = new WebSocket(`${proto}//${window.location.host}/ws/potato`);
       wsRef.current = ws;
 
-      setConnectingOnline(true);
       ws.onopen = () => {
-        setConnectingOnline(false);
         onOpenSend(ws);
-      };
-      ws.onerror = () => {
-        setConnectingOnline(false);
-        showToast('تعذر الاتصال بالغرفة، حاول مرة ثانية');
-      };
-      ws.onclose = () => {
-        setConnectingOnline(false);
       };
 
       ws.onmessage = (ev) => {
@@ -490,7 +480,6 @@ export default function App() {
         }
 
         if (data.type === 'error') {
-          setPendingOnlinePick(null);
           showToast(String(data.message || 'حدث خطأ في الاتصال'));
           return;
         }
@@ -515,14 +504,11 @@ export default function App() {
         }
 
         if (data.type === 'room_state') {
-          setPendingOnlinePick(null);
           const serverPhase = String(data.phase || 'LOBBY');
           const slot = (Number(data.mySlot) === 1 ? 1 : 0) as 0 | 1;
           mySlotRef.current = slot;
           setMySlot(slot);
           setRoomCode(String(data.code || ''));
-          const serverMyName = String(data.myName || '').trim();
-          if (serverMyName) setPlayerName(serverMyName);
           if (Array.isArray(data.players)) {
             setLobbyPlayers(data.players as LobbyPlayerInfo[]);
           }
@@ -613,21 +599,20 @@ export default function App() {
         JSON.stringify({
           type: 'join_room',
           code: initialRoomCode,
-          clientId: getStableClientId(),
+          clientId,
           name: myName,
         })
       );
     });
-  }, [connectOnlineWs, initialRoomCode]);
+  }, [clientId, connectOnlineWs, initialRoomCode]);
 
   const handleCreateRoom = () => {
-    if (connectingOnline) return;
-    const myName = playerName.trim() || 'لاعب';
+    const myName = playerName.trim() || 'أنت';
     connectOnlineWs((ws) => {
       ws.send(
         JSON.stringify({
           type: 'create_room',
-          clientId: getStableClientId(),
+          clientId,
           name: myName,
         })
       );
@@ -635,19 +620,18 @@ export default function App() {
   };
 
   const handleJoinRoom = () => {
-    if (connectingOnline) return;
     const code = joinInput.trim().toUpperCase();
     if (code.length < 4) {
       showToast('أدخل كود الغرفة الصحيح');
       return;
     }
-    const myName = playerName.trim() || 'لاعب';
+    const myName = playerName.trim() || 'أنت';
     connectOnlineWs((ws) => {
       ws.send(
         JSON.stringify({
           type: 'join_room',
           code,
-          clientId: getStableClientId(),
+          clientId,
           name: myName,
         })
       );
@@ -1078,9 +1062,7 @@ export default function App() {
       return;
 
     if (mode === 'online') {
-      if (pendingOnlinePick !== null) return;
       if (wsRef.current?.readyState === WebSocket.OPEN) {
-        setPendingOnlinePick(index);
         wsRef.current.send(JSON.stringify({ type: 'pick_cell', index }));
       }
       return;
@@ -1108,7 +1090,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="m-0 text-xl font-black leading-tight text-white">
-                الشبس
+                البطاطس
               </h1>
               <p className="m-0 text-[11px] font-bold text-white/60">
                 تحدي 1 ضد 1
@@ -1195,16 +1177,32 @@ export default function App() {
               <span>ابدأ اللعب ضد البوت</span>
             </button>
 
-          </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('online');
+                setScreen('online_lobby');
+              }}
+              className="nawaf-secondary flex items-center justify-center gap-2.5"
+            >
+              <Globe className="h-5 w-5 text-sky-300" />
+              <span>لعب أونلاين مع صديق</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => { window.location.href = '/miniapp/'; }}
-            className="nawaf-secondary mb-4 flex w-full items-center justify-center gap-2"
-          >
-            <ArrowRight className="h-4 w-4" />
-            <span>الرجوع للقائمة الرئيسية</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleDownloadZip}
+              disabled={downloadingZip}
+              className="nawaf-secondary flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <Download className="h-4 w-4 text-amber-300" />
+              <span>
+                {downloadingZip
+                  ? 'جاري تجهيز الملف...'
+                  : 'تحميل ملفات اللعبة (Zip)'}
+              </span>
+            </button>
+          </div>
 
           {/* Rules Summary Card */}
           <div className="rounded-2xl border border-white/15 bg-[#12060a]/80 p-3.5 text-xs text-white/80 leading-relaxed space-y-1">
@@ -1247,11 +1245,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCreateRoom}
-                disabled={connectingOnline}
-                className="nawaf-primary flex items-center justify-center gap-2 disabled:opacity-60"
+                className="nawaf-primary flex items-center justify-center gap-2"
               >
                 <Globe className="h-5 w-5" />
-                <span>{connectingOnline ? 'جارٍ الاتصال...' : 'إنشاء غرفة جديدة'}</span>
+                <span>إنشاء غرفة جديدة</span>
               </button>
 
               <div className="relative flex items-center justify-center py-1">
@@ -1282,10 +1279,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleJoinRoom}
-                    disabled={connectingOnline}
-                    className="nawaf-choice px-5 py-2.5 text-sm font-black disabled:opacity-60"
+                    className="nawaf-choice px-5 py-2.5 text-sm font-black"
                   >
-                    {connectingOnline ? 'جارٍ الدخول...' : 'دخول'}
+                    دخول
                   </button>
                 </div>
               </div>
@@ -1327,7 +1323,15 @@ export default function App() {
                     className="flex items-center justify-between rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5"
                   >
                     <span className="font-black text-white">{p.name}</span>
-
+                    <span
+                      className={`rounded-lg px-2.5 py-0.5 text-xs font-black ${
+                        p.slot === mySlot
+                          ? 'bg-sky-500/25 text-sky-300'
+                          : 'bg-rose-500/25 text-rose-300'
+                      }`}
+                    >
+                      {p.slot === mySlot ? 'أنت' : 'الخصم'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1521,11 +1525,9 @@ export default function App() {
                   interactive={
                     phase === 'PLAYING' &&
                     turnOwner === 'PLAYER' &&
-                    !isResolvingPick &&
-                    pendingOnlinePick === null
+                    !isResolvingPick
                   }
                   shaking={shakingTray === 'red'}
-                  pendingIndex={mode === 'online' ? pendingOnlinePick : null}
                   label={
                     mode === 'bot'
                       ? 'صينية البوت'

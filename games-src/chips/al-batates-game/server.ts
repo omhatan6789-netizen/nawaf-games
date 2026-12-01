@@ -56,7 +56,6 @@ interface RoomState {
   code: string;
   phase: RoomPhase;
   players: PlayerState[];
-  creatorName?: string;
   turnSlot: 0 | 1;
   prepTimer: number;
   countdownValue: number;
@@ -424,7 +423,6 @@ function collectProjectFiles(dirPath: string, relativeBase = ''): string[] {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '32kb' }));
   const server = http.createServer(app);
 
   app.get('/api/download-zip', async (_req, res) => {
@@ -456,42 +454,6 @@ async function startServer() {
       console.error('Failed to generate ZIP archive:', error);
       res.status(500).json({ error: 'Failed to create ZIP archive' });
     }
-  });
-
-
-  app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
-
-  // Internal lobby adapter for the Telegram inline-game flow.
-  // The actual game state and WebSocket protocol remain unchanged.
-  app.post('/api/internal/inline-room', (req, res) => {
-    if (!process.env.BOT_TOKEN || req.headers['x-bot-token'] !== process.env.BOT_TOKEN) {
-      return res.status(403).json({ ok: false, error: 'Forbidden' });
-    }
-    const userId = String(req.body?.userId || '').trim();
-    if (!userId) return res.status(400).json({ ok: false, error: 'Missing userId' });
-    const name = String(req.body?.name || '').trim().slice(0, 22) || 'لاعب ١';
-    const code = generateRoomCode();
-    const room: RoomState = {
-      code,
-      phase: 'LOBBY',
-      // The inline adapter only creates the lobby. The actual WebSocket
-      // connection claims the first player slot, avoiding a phantom duplicate
-      // when Telegram WebApp supplies a different client ID on launch.
-      players: [],
-      creatorName: name,
-      turnSlot: 0,
-      prepTimer: PREP_DURATION_SEC,
-      countdownValue: 3,
-      turnTimer: TURN_DURATION_SEC,
-      revealTimer: REVEAL_DURATION_SEC,
-      isResolvingPick: false,
-      winnerSlot: null,
-      withdrawnSlot: null,
-      intervalId: null,
-      timeouts: [],
-    };
-    rooms.set(code, room);
-    res.json({ ok: true, gameType: 'chips', roomId: code });
   });
 
   const wss = new WebSocketServer({ server, path: '/ws/potato' });
@@ -565,26 +527,6 @@ async function startServer() {
         if (existing) {
           existing.ws = ws;
           existing.name = name || existing.name;
-          attachedRoomCode = code;
-          attachedClientId = clientId;
-          broadcastRoomState(room);
-          return;
-        }
-
-        // First WebSocket visitor claims slot 0. Inline-created rooms start
-        // empty so the creator is registered exactly once by this connection.
-        if (room.players.length === 0) {
-          room.players.push({
-            slot: 0,
-            clientId,
-            name: room.creatorName || name,
-            ws,
-            bombs: [],
-            ready: false,
-            hearts: MAX_HEARTS,
-            board: createEmptyBoard(),
-            rematchRequested: false,
-          });
           attachedRoomCode = code;
           attachedClientId = clientId;
           broadcastRoomState(room);
@@ -726,9 +668,6 @@ async function startServer() {
       const player = room.players.find((p) => p.clientId === attachedClientId);
       if (!player) return;
 
-      // Ignore close events from an older socket after this player has reconnected.
-      // Otherwise an old connection can detach/remove the newly active player.
-      if (player.ws !== ws) return;
       player.ws = null;
 
       if (room.phase === 'LOBBY') {
