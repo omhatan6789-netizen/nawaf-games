@@ -473,17 +473,10 @@ async function startServer() {
     const room: RoomState = {
       code,
       phase: 'LOBBY',
-      players: [{
-        slot: 0,
-        clientId: `tg_${userId}`,
-        name,
-        ws: null,
-        bombs: [],
-        ready: false,
-        hearts: MAX_HEARTS,
-        board: createEmptyBoard(),
-        rematchRequested: false,
-      }],
+      // The inline adapter only creates the lobby. The actual WebSocket
+      // connection claims the first player slot, avoiding a phantom duplicate
+      // when Telegram WebApp supplies a different client ID on launch.
+      players: [],
       turnSlot: 0,
       prepTimer: PREP_DURATION_SEC,
       countdownValue: 3,
@@ -570,6 +563,26 @@ async function startServer() {
         if (existing) {
           existing.ws = ws;
           existing.name = name || existing.name;
+          attachedRoomCode = code;
+          attachedClientId = clientId;
+          broadcastRoomState(room);
+          return;
+        }
+
+        // First WebSocket visitor claims slot 0. Inline-created rooms start
+        // empty so the creator is registered exactly once by this connection.
+        if (room.players.length === 0) {
+          room.players.push({
+            slot: 0,
+            clientId,
+            name,
+            ws,
+            bombs: [],
+            ready: false,
+            hearts: MAX_HEARTS,
+            board: createEmptyBoard(),
+            rematchRequested: false,
+          });
           attachedRoomCode = code;
           attachedClientId = clientId;
           broadcastRoomState(room);
