@@ -56,6 +56,7 @@ interface RoomState {
   code: string;
   phase: RoomPhase;
   players: PlayerState[];
+  creatorName?: string;
   turnSlot: 0 | 1;
   prepTimer: number;
   countdownValue: number;
@@ -477,6 +478,7 @@ async function startServer() {
       // connection claims the first player slot, avoiding a phantom duplicate
       // when Telegram WebApp supplies a different client ID on launch.
       players: [],
+      creatorName: name,
       turnSlot: 0,
       prepTimer: PREP_DURATION_SEC,
       countdownValue: 3,
@@ -575,7 +577,7 @@ async function startServer() {
           room.players.push({
             slot: 0,
             clientId,
-            name,
+            name: room.creatorName || name,
             ws,
             bombs: [],
             ready: false,
