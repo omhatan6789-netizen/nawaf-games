@@ -1090,7 +1090,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="m-0 text-xl font-black leading-tight text-white">
-                البطاطس
+                الشبس
               </h1>
               <p className="m-0 text-[11px] font-bold text-white/60">
                 تحدي 1 ضد 1
@@ -1177,31 +1177,6 @@ export default function App() {
               <span>ابدأ اللعب ضد البوت</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setMode('online');
-                setScreen('online_lobby');
-              }}
-              className="nawaf-secondary flex items-center justify-center gap-2.5"
-            >
-              <Globe className="h-5 w-5 text-sky-300" />
-              <span>لعب أونلاين مع صديق</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              disabled={downloadingZip}
-              className="nawaf-secondary flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <Download className="h-4 w-4 text-amber-300" />
-              <span>
-                {downloadingZip
-                  ? 'جاري تجهيز الملف...'
-                  : 'تحميل ملفات اللعبة (Zip)'}
-              </span>
-            </button>
           </div>
 
           {/* Rules Summary Card */}
