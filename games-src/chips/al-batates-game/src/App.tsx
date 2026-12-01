@@ -104,7 +104,7 @@ function getTelegramPlayerName(): string {
   } catch {
     // Ignore outside Telegram
   }
-  return 'أنت';
+  return 'لاعب';
 }
 
 function getInitialRoomCodeFromUrl(): string {
@@ -277,6 +277,7 @@ export default function App() {
   );
   const [settings, setSettings] = useState<PotatoSettings>(loadSavedSettings);
   const [playerName, setPlayerName] = useState<string>(getTelegramPlayerName);
+  const [connectingOnline, setConnectingOnline] = useState<boolean>(false);
   const [downloadingZip, setDownloadingZip] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -466,8 +467,17 @@ export default function App() {
       const ws = new WebSocket(`${proto}//${window.location.host}/ws/potato`);
       wsRef.current = ws;
 
+      setConnectingOnline(true);
       ws.onopen = () => {
+        setConnectingOnline(false);
         onOpenSend(ws);
+      };
+      ws.onerror = () => {
+        setConnectingOnline(false);
+        showToast('تعذر الاتصال بالغرفة، حاول مرة ثانية');
+      };
+      ws.onclose = () => {
+        setConnectingOnline(false);
       };
 
       ws.onmessage = (ev) => {
@@ -508,6 +518,8 @@ export default function App() {
           mySlotRef.current = slot;
           setMySlot(slot);
           setRoomCode(String(data.code || ''));
+          const serverMyName = String(data.myName || '').trim();
+          if (serverMyName) setPlayerName(serverMyName);
           if (Array.isArray(data.players)) {
             setLobbyPlayers(data.players as LobbyPlayerInfo[]);
           }
@@ -606,7 +618,8 @@ export default function App() {
   }, [connectOnlineWs, initialRoomCode]);
 
   const handleCreateRoom = () => {
-    const myName = playerName.trim() || 'أنت';
+    if (connectingOnline) return;
+    const myName = playerName.trim() || 'لاعب';
     connectOnlineWs((ws) => {
       ws.send(
         JSON.stringify({
@@ -619,12 +632,13 @@ export default function App() {
   };
 
   const handleJoinRoom = () => {
+    if (connectingOnline) return;
     const code = joinInput.trim().toUpperCase();
     if (code.length < 4) {
       showToast('أدخل كود الغرفة الصحيح');
       return;
     }
-    const myName = playerName.trim() || 'أنت';
+    const myName = playerName.trim() || 'لاعب';
     connectOnlineWs((ws) => {
       ws.send(
         JSON.stringify({
@@ -1228,10 +1242,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCreateRoom}
-                className="nawaf-primary flex items-center justify-center gap-2"
+                disabled={connectingOnline}
+                className="nawaf-primary flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <Globe className="h-5 w-5" />
-                <span>إنشاء غرفة جديدة</span>
+                <span>{connectingOnline ? 'جارٍ الاتصال...' : 'إنشاء غرفة جديدة'}</span>
               </button>
 
               <div className="relative flex items-center justify-center py-1">
@@ -1262,9 +1277,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleJoinRoom}
-                    className="nawaf-choice px-5 py-2.5 text-sm font-black"
+                    disabled={connectingOnline}
+                    className="nawaf-choice px-5 py-2.5 text-sm font-black disabled:opacity-60"
                   >
-                    دخول
+                    {connectingOnline ? 'جارٍ الدخول...' : 'دخول'}
                   </button>
                 </div>
               </div>
@@ -1306,15 +1322,7 @@ export default function App() {
                     className="flex items-center justify-between rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5"
                   >
                     <span className="font-black text-white">{p.name}</span>
-                    <span
-                      className={`rounded-lg px-2.5 py-0.5 text-xs font-black ${
-                        p.slot === mySlot
-                          ? 'bg-sky-500/25 text-sky-300'
-                          : 'bg-rose-500/25 text-rose-300'
-                      }`}
-                    >
-                      {p.slot === mySlot ? 'أنت' : 'الخصم'}
-                    </span>
+
                   </div>
                 ))}
               </div>
