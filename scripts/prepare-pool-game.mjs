@@ -27,5 +27,34 @@ if (fs.existsSync(viteFile)) {
     fs.writeFileSync(viteFile, vite);
   }
 }
+// Change only the post-game return action: keep replay untouched, close the Mini App.
+function walkFiles(dir) {
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...walkFiles(full));
+    else if (/\\.(tsx|jsx|ts|js)$/.test(entry.name)) files.push(full);
+  }
+  return files;
+}
+let patchedEndScreen = false;
+for (const file of walkFiles(dest)) {
+  let sourceText = fs.readFileSync(file, 'utf8');
+  if (!sourceText.includes('العودة للقائمة')) continue;
+  sourceText = sourceText.replaceAll('العودة للقائمة الرئيسية', 'قفل الصفحة');
+  sourceText = sourceText.replaceAll('العودة للقائمة', 'قفل الصفحة');
+  const closeAction = "onClick={() => { const webApp = (window as any).Telegram?.WebApp; if (webApp?.close) webApp.close(); else window.close(); }}";
+  if (sourceText.includes('onClick={onExitHome}')) {
+    sourceText = sourceText.replace('onClick={onExitHome}', closeAction);
+  } else if (sourceText.includes('onClick={() => onExitHome()}')) {
+    sourceText = sourceText.replace('onClick={() => onExitHome()}', closeAction);
+  } else {
+    throw new Error(`Found the pool end-screen label in ${path.relative(dest, file)}, but could not safely identify its return-button action`);
+  }
+  fs.writeFileSync(file, sourceText);
+  patchedEndScreen = true;
+}
+if (!patchedEndScreen) throw new Error('Could not find the pool post-game “العودة للقائمة” button to change');
+
 fs.rmSync(temp, { recursive: true, force: true });
 console.log('Prepared pool game source.');
