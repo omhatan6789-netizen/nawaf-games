@@ -208,9 +208,13 @@ export async function handleInlineGameChosen(ctx) {
       : gameType === "carrom" ? "carrom_"
       : gameType === "gravity" ? "gravity_"
       : gameType === "snowball" ? "snowball_"
-      : gameType === "chips" ? "potato_"
       : "online_lobby_";
-    const roomUrl = `https://t.me/${username}?startapp=${prefix}${roomId}`;
+    // Potato's room must open the game app directly with its room ID.
+    // The bot startapp link can fall back to the bot's default Mini App
+    // and lose the potato room context.
+    const roomUrl = gameType === "chips"
+      ? `https://nawaf-bot-node-xsna.onrender.com/chips/?room=${encodeURIComponent(roomId)}`
+      : `https://t.me/${username}?startapp=${prefix}${roomId}`;
 
     await ctx.api.editMessageMediaInline(
       chosen.inline_message_id,
