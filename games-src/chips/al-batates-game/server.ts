@@ -423,6 +423,7 @@ function collectProjectFiles(dirPath: string, relativeBase = ''): string[] {
 
 async function startServer() {
   const app = express();
+  app.use(express.json({ limit: '32kb' }));
   const server = http.createServer(app);
 
   app.get('/api/download-zip', async (_req, res) => {
@@ -454,6 +455,46 @@ async function startServer() {
       console.error('Failed to generate ZIP archive:', error);
       res.status(500).json({ error: 'Failed to create ZIP archive' });
     }
+  });
+
+
+  // Internal lobby adapter for the Telegram inline-game flow.
+  // The actual game state and WebSocket protocol remain unchanged.
+  app.post('/api/internal/inline-room', (req, res) => {
+    if (!process.env.BOT_TOKEN || req.headers['x-bot-token'] !== process.env.BOT_TOKEN) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
+    }
+    const userId = String(req.body?.userId || '').trim();
+    if (!userId) return res.status(400).json({ ok: false, error: 'Missing userId' });
+    const name = String(req.body?.name || '').trim().slice(0, 22) || 'لاعب ١';
+    const code = generateRoomCode();
+    const room: RoomState = {
+      code,
+      phase: 'LOBBY',
+      players: [{
+        slot: 0,
+        clientId: `tg_${userId}`,
+        name,
+        ws: null,
+        bombs: [],
+        ready: false,
+        hearts: MAX_HEARTS,
+        board: createEmptyBoard(),
+        rematchRequested: false,
+      }],
+      turnSlot: 0,
+      prepTimer: PREP_DURATION_SEC,
+      countdownValue: 3,
+      turnTimer: TURN_DURATION_SEC,
+      revealTimer: REVEAL_DURATION_SEC,
+      isResolvingPick: false,
+      winnerSlot: null,
+      withdrawnSlot: null,
+      intervalId: null,
+      timeouts: [],
+    };
+    rooms.set(code, room);
+    res.json({ ok: true, gameType: 'chips', roomId: code });
   });
 
   const wss = new WebSocketServer({ server, path: '/ws/potato' });
