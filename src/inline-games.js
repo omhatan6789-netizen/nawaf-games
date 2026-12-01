@@ -44,6 +44,7 @@ const GAME_INFO = {
   snowball: ["كرة الثلج ❄️", "صوّب كرات الثلج وتحدَّ لاعبًا آخر"],
   darts: ["السهام 🎯", "صوّب بدقة لتصل إلى الصفر قبل خصمك"],
   chips: ["الشبس 🥔", "خبّئ القنابل تحت رقائق الشيبس وتجنب قنابل خصمك"],
+  pool: ["البلياردو 🎱", "صوّب الكرات والعب البلياردو مع لاعب آخر"],
 };
 
 const WORDS = ["سيارة", "مدرسة", "مكتبة", "طائرة", "حاسوب", "نافذة", "حديقة", "مفتاح", "مصباح", "وسادة", "حقيبة", "ثلاجة", "غسالة", "مروحة", "تلفاز", "سفينة", "دراجة", "طاولة", "ملعقة", "تفاحة"];
@@ -64,6 +65,7 @@ function selectGames(query = "") {
   if (/(جري الجاذبية|الجاذبية|gravity)/i.test(value)) return ["gravity"];
   if (/(السهام|سهام|darts?|dart)/i.test(value)) return ["darts"];
   if (/(الشبس|الشيبس|البطاطس|chips?|potato)/i.test(value)) return ["chips"];
+  if (/(بلياردو|بليارد|pool)/i.test(value)) return ["pool"];
   return Object.keys(GAME_INFO);
 }
 
@@ -74,8 +76,8 @@ function playerName(user) {
 
 async function createLobby(gameType, user) {
   const name = playerName(user);
-  if (gameType === "carrom" || gameType === "gravity" || gameType === "snowball" || gameType === "chips") {
-    const port = gameType === "carrom" ? 10001 : gameType === "gravity" ? 10002 : gameType === "snowball" ? 10003 : 10004;
+  if (gameType === "carrom" || gameType === "gravity" || gameType === "snowball" || gameType === "chips" || gameType === "pool") {
+    const port = gameType === "carrom" ? 10001 : gameType === "gravity" ? 10002 : gameType === "snowball" ? 10003 : gameType === "chips" ? 10004 : 10005;
     const response = await fetch(`http://127.0.0.1:${port}/api/internal/inline-room`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-bot-token": process.env.BOT_TOKEN },
@@ -84,7 +86,8 @@ async function createLobby(gameType, user) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || !data.roomId) throw new Error(data.error || "تعذر إنشاء غرفة اللعبة");
-    const prefix = gameType === "carrom" ? "carrom_" : gameType === "gravity" ? "gravity_" : gameType === "snowball" ? "snowball_" : "potato_";
+    const prefix = gameType === "carrom" ? "carrom_" : gameType === "gravity" ? "gravity_" : gameType === "snowball" ? "snowball_" : gameType === "chips" ? "potato_"
+      : gameType === "pool" ? "pool_" : "pool_";
     return { id: data.roomId, startapp: `${prefix}${data.roomId}` };
   }
   if (gameType === "word") {
