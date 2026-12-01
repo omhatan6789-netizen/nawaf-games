@@ -11,6 +11,8 @@ export async function ensureStartEditorSchema() {
       message_entities JSONB NOT NULL DEFAULT '[]'::jsonb,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE start_settings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
     INSERT INTO start_settings(id,message_text,message_entities)
     VALUES(1,'حياك الله #الاسم 🤍\\nفي البوت الجديد ⭐','[]') ON CONFLICT(id) DO NOTHING;
 
