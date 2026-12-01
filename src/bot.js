@@ -19,7 +19,7 @@ import { handleEconomyMessage, handleEconomyCallback } from "./handlers/economy.
 import { handleEconomyExtraMessage, handleEconomyExtraCallback } from "./handlers/economy-extra.js";
 import { handleMandatorySubscriptionCommand, enforceMandatorySubscription, recordPrivateStart } from "./mandatory-subscription.js";
 import { handleEmojiReactionsMessage } from "./emoji-reactions.js";
-import { handleStartCommand, handleStartEditorCommand, handleStartEditorCallback, handleStartEditorMessage } from "./start-editor.js";
+import { handleStartCommand, handleStartEditorCommand, handleStartEditorCallback, handleStartEditorMessage, clearStartEditorSessionForCommand } from "./start-editor.js";
 import { handleDeveloperPanelCommand, handleDeveloperPanelCallback, handleDeveloperPanelMessage, trackDeveloperBotChat } from "./developer-panel.js";
 import { handleGamesManagerMessage } from "./handlers/games-manager.js";
 import { handleInlineGamesQuery, handleInlineGameChosen } from "./inline-games.js";
@@ -158,6 +158,7 @@ export function createBot() {
 
   bot.on("message", async (ctx) => {
     try {
+      clearStartEditorSessionForCommand(ctx);
       if (await handleButtonColorMessage(ctx)) return;
       if (await handleSendMessage(ctx)) return;
       if (await handleMiniAppPanelMessage(ctx)) return;
@@ -177,7 +178,6 @@ export function createBot() {
       if (await handlePenaltyDirectionMessage(ctx)) return;
       if (await handleHideAndSeekMessage(ctx)) return;
       if (await handleDeveloperPanelMessage(ctx)) return;
-      if (await handleStartEditorMessage(ctx)) return;
       if (await handleDeveloperPanelCommand(ctx)) return;
       if (await handleMandatorySubscriptionCommand(ctx)) return;
       if (await enforceMandatorySubscription(ctx)) return;
@@ -212,6 +212,7 @@ export function createBot() {
       await handlePointsMessage(ctx);
       await checkAutoReplies(ctx);
       await handleRepetitionMessage(ctx);
+      if (await handleStartEditorMessage(ctx)) return;
       if (await handleAiAssistantMessage(ctx)) return;
     } catch (error) {
       console.error("Message handler failed:", error);
