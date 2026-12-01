@@ -300,6 +300,7 @@ export default function App() {
   const [revealTimer, setRevealTimer] = useState<number>(REVEAL_DURATION_SEC);
 
   const [isResolvingPick, setIsResolvingPick] = useState<boolean>(false);
+  const [pendingOnlinePick, setPendingOnlinePick] = useState<number | null>(null);
   const [shakingTray, setShakingTray] = useState<'blue' | 'red' | null>(null);
   const [withdrawnByMe, setWithdrawnByMe] = useState<boolean>(false);
   const [withdrawnByOpponent, setWithdrawnByOpponent] =
@@ -489,6 +490,7 @@ export default function App() {
         }
 
         if (data.type === 'error') {
+          setPendingOnlinePick(null);
           showToast(String(data.message || 'حدث خطأ في الاتصال'));
           return;
         }
@@ -513,6 +515,7 @@ export default function App() {
         }
 
         if (data.type === 'room_state') {
+          setPendingOnlinePick(null);
           const serverPhase = String(data.phase || 'LOBBY');
           const slot = (Number(data.mySlot) === 1 ? 1 : 0) as 0 | 1;
           mySlotRef.current = slot;
@@ -1075,7 +1078,9 @@ export default function App() {
       return;
 
     if (mode === 'online') {
+      if (pendingOnlinePick !== null) return;
       if (wsRef.current?.readyState === WebSocket.OPEN) {
+        setPendingOnlinePick(index);
         wsRef.current.send(JSON.stringify({ type: 'pick_cell', index }));
       }
       return;
@@ -1516,9 +1521,11 @@ export default function App() {
                   interactive={
                     phase === 'PLAYING' &&
                     turnOwner === 'PLAYER' &&
-                    !isResolvingPick
+                    !isResolvingPick &&
+                    pendingOnlinePick === null
                   }
                   shaking={shakingTray === 'red'}
+                  pendingIndex={mode === 'online' ? pendingOnlinePick : null}
                   label={
                     mode === 'bot'
                       ? 'صينية البوت'
