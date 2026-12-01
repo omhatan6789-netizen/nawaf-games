@@ -106,6 +106,8 @@ function getTelegramPlayerName(): string {
 function getInitialRoomIdFromUrl(): string {
   try {
     const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash.replace(/^#/, '');
+    const hashParams = new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : hash);
     const telegramStartParam =
       (
         window as unknown as {
@@ -118,9 +120,17 @@ function getInitialRoomIdFromUrl(): string {
       params.get('tgWebAppStartParam') ||
       params.get('startapp') ||
       params.get('start_param') ||
+      hashParams.get('tgWebAppStartParam') ||
+      hashParams.get('startapp') ||
+      hashParams.get('start_param') ||
       telegramStartParam;
 
-    const roomParam = params.get('room') || params.get('lobby') || '';
+    const roomParam =
+      params.get('room') ||
+      params.get('lobby') ||
+      hashParams.get('room') ||
+      hashParams.get('lobby') ||
+      '';
     if (roomParam) return roomParam.trim();
 
     if (startParam.startsWith('potato_')) {
