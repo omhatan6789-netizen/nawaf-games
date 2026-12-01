@@ -268,7 +268,6 @@ function createTrayWithBombs(bombIndices: number[]): TrayCell[] {
 
 export default function App() {
   const initialRoomCode = useMemo(() => getInitialRoomCodeFromUrl(), []);
-  const clientId = useMemo(() => getStableClientId(), []);
 
   const [screen, setScreen] = useState<Screen>(() =>
     initialRoomCode ? 'online_lobby' : 'home'
@@ -599,12 +598,12 @@ export default function App() {
         JSON.stringify({
           type: 'join_room',
           code: initialRoomCode,
-          clientId,
+          clientId: getStableClientId(),
           name: myName,
         })
       );
     });
-  }, [clientId, connectOnlineWs, initialRoomCode]);
+  }, [connectOnlineWs, initialRoomCode]);
 
   const handleCreateRoom = () => {
     const myName = playerName.trim() || 'أنت';
@@ -612,7 +611,7 @@ export default function App() {
       ws.send(
         JSON.stringify({
           type: 'create_room',
-          clientId,
+          clientId: getStableClientId(),
           name: myName,
         })
       );
@@ -631,7 +630,7 @@ export default function App() {
         JSON.stringify({
           type: 'join_room',
           code,
-          clientId,
+          clientId: getStableClientId(),
           name: myName,
         })
       );
