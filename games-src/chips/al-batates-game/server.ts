@@ -711,6 +711,9 @@ async function startServer() {
       const player = room.players.find((p) => p.clientId === attachedClientId);
       if (!player) return;
 
+      // Ignore close events from an older socket after this player has reconnected.
+      // Otherwise an old connection can detach/remove the newly active player.
+      if (player.ws !== ws) return;
       player.ws = null;
 
       if (room.phase === 'LOBBY') {
