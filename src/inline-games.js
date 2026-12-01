@@ -208,6 +208,7 @@ export async function handleInlineGameChosen(ctx) {
       : gameType === "carrom" ? "carrom_"
       : gameType === "gravity" ? "gravity_"
       : gameType === "snowball" ? "snowball_"
+      : gameType === "chips" ? "potato_"
       : "online_lobby_";
     // Potato's room must open the game app directly with its room ID.
     // The bot startapp link can fall back to the bot's default Mini App
