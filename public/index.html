@@ -20,7 +20,7 @@
   if (startParam.startsWith('carrom_')) window.location.replace('/carrom/' + suffix);
   else if (startParam.startsWith('gravity_')) window.location.replace('/gravity/' + suffix);
   else if (startParam.startsWith('snowball_')) window.location.replace('/snowball/' + suffix);
-  else if (startParam.startsWith('potato_')) window.location.replace('/chips/' + suffix);
+  else if (startParam.startsWith('potato_')) window.location.replace('/chips/?room=' + encodeURIComponent(startParam.slice(7)) + suffix);
 })();
 </script>
 <style>
