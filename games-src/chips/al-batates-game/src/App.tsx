@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bomb,
-  Download,
   LogOut,
   Play,
   Shuffle,
@@ -106,7 +105,8 @@ function getTelegramPlayerName(): string {
 
 function getInitialRoomIdFromUrl(): string {
   try {
-    const startParam =
+    const params = new URLSearchParams(window.location.search);
+    const telegramStartParam =
       (
         window as unknown as {
           Telegram?: {
@@ -114,6 +114,14 @@ function getInitialRoomIdFromUrl(): string {
           };
         }
       ).Telegram?.WebApp?.initDataUnsafe?.start_param || '';
+    const startParam =
+      params.get('tgWebAppStartParam') ||
+      params.get('startapp') ||
+      params.get('start_param') ||
+      telegramStartParam;
+
+    const roomParam = params.get('room') || params.get('lobby') || '';
+    if (roomParam) return roomParam.trim();
 
     if (startParam.startsWith('potato_')) {
       return startParam.slice(7).trim();
@@ -267,7 +275,6 @@ export default function App() {
   );
   const [settings, setSettings] = useState<PotatoSettings>(loadSavedSettings);
   const [playerName, setPlayerName] = useState<string>(getTelegramPlayerName);
-  const [downloadingZip, setDownloadingZip] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Shared gameplay state
@@ -404,27 +411,6 @@ export default function App() {
 
   const handleToggleMute = () => {
     updateSettings({ ...settings, soundEnabled: !settings.soundEnabled });
-  };
-
-  const handleDownloadZip = async () => {
-    try {
-      setDownloadingZip(true);
-      const response = await fetch('api/download-zip');
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'al-batates-game.zip';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
-    } catch {
-      showToast('تعذر تحميل ملفات اللعبة حاليًا');
-    } finally {
-      setDownloadingZip(false);
-    }
   };
 
   const resetLocalMatch = useCallback(() => {
@@ -610,23 +596,6 @@ export default function App() {
       );
     });
   }, [clientId, connectOnlineWs, initialRoomId]);
-
-  const chooseTelegramOpponent = () => {
-    const tg = (
-      window as unknown as {
-        Telegram?: {
-          WebApp?: {
-            switchInlineQuery?: (query: string, chatTypes?: string[]) => void;
-          };
-        };
-      }
-    ).Telegram?.WebApp;
-    if (typeof tg?.switchInlineQuery !== 'function') {
-      showToast('افتح اللعبة من الميني آب داخل تيليجرام لاختيار المحادثة.');
-      return;
-    }
-    tg.switchInlineQuery('الشبس', ['users', 'groups', 'channels']);
-  };
 
   const handleWithdraw = useCallback(() => {
     if (
@@ -1113,28 +1082,6 @@ export default function App() {
               <span>ابدأ اللعب ضد البوت</span>
             </button>
 
-            <button
-              type="button"
-              onClick={chooseTelegramOpponent}
-              className="nawaf-secondary flex items-center justify-center gap-2.5"
-            >
-              <span className="text-xl">👥</span>
-              <span>لعب ضد شخص بالتيليجرام</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              disabled={downloadingZip}
-              className="nawaf-secondary flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <Download className="h-4 w-4 text-amber-300" />
-              <span>
-                {downloadingZip
-                  ? 'جاري تجهيز الملف...'
-                  : 'تحميل ملفات اللعبة (Zip)'}
-              </span>
-            </button>
           </div>
 
           {/* Rules Summary Card */}
