@@ -21,6 +21,7 @@
   else if (startParam.startsWith('gravity_')) window.location.replace('/gravity/' + suffix);
   else if (startParam.startsWith('snowball_')) window.location.replace('/snowball/' + suffix);
   else if (startParam.startsWith('potato_')) window.location.replace('/chips/?room=' + encodeURIComponent(startParam.slice(7)) + suffix);
+  else if (startParam.startsWith('pool_')) window.location.replace('/pool/?room=' + encodeURIComponent(startParam.slice(5)) + suffix);
 })();
 </script>
 <style>
@@ -234,6 +235,7 @@ function showGameEntry(type,emoji,name,hint){
   else if(type==='dots'||type==='memory')showMiniGameDifficulty(type);
   else if(type==='darts')location.href='/darts/?mode=bot';
   else if(type==='chips')location.href='/chips/';
+  else if(type==='pool')location.href='/pool/';
  };
 }
 function showGames(){
@@ -252,6 +254,7 @@ function showGames(){
   ['❄️','كرة الثلج','صوّب وارمِ كرات الثلج على خصمك','snowball'],
   ['🎯','السهام','صوّب على التربل والدبل لتصل إلى الصفر','darts'],
   ['🥔','الشبس','خبّئ القنابل تحت رقائق الشيبس وتجنب قنابل خصمك','chips'],
+  ['🎱','البلياردو','صوّب الكرات والعب البلياردو','pool'],
  ];
  games.forEach(([emoji,name,hint,type])=>{
   const card=document.createElement('button');card.className='custom-card game-card';card.type='button';card.style.width='100%';card.style.cursor='pointer';
