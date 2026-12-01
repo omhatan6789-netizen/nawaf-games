@@ -59,6 +59,7 @@ const gameDefinitions = [
   { name: "gravity", port: 10002 },
   { name: "snowball", port: 10003 },
   { name: "chips", port: 10004, cwd: "games-src/chips/al-batates-game" },
+  { name: "pool", port: 10005 },
 ];
 const gameProcesses = new Map();
 const gameProxies = new Map();
@@ -293,6 +294,10 @@ server.on("upgrade", (req, socket, head) => {
   }
   if (pathname === "/ws/potato") {
     gameProxies.get("chips")?.ws(req, socket, head);
+    return;
+  }
+  if (pathname === "/ws/pool") {
+    gameProxies.get("pool")?.ws(req, socket, head);
     return;
   }
   socket.destroy();
