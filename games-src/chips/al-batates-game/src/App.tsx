@@ -1179,6 +1179,15 @@ export default function App() {
 
           </div>
 
+          <button
+            type="button"
+            onClick={() => { window.location.href = '/miniapp/'; }}
+            className="nawaf-secondary mb-4 flex w-full items-center justify-center gap-2"
+          >
+            <ArrowRight className="h-4 w-4" />
+            <span>الرجوع للقائمة الرئيسية</span>
+          </button>
+
           {/* Rules Summary Card */}
           <div className="rounded-2xl border border-white/15 bg-[#12060a]/80 p-3.5 text-xs text-white/80 leading-relaxed space-y-1">
             <div className="font-black text-amber-200 mb-1">
