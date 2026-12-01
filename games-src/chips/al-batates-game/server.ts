@@ -458,6 +458,8 @@ async function startServer() {
   });
 
 
+  app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+
   // Internal lobby adapter for the Telegram inline-game flow.
   // The actual game state and WebSocket protocol remain unchanged.
   app.post('/api/internal/inline-room', (req, res) => {
