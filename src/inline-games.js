@@ -19,7 +19,7 @@ async function ensureInlineLobbyGameTypes() {
       await pool.query(`
         ALTER TABLE online_game_lobbies
         ADD CONSTRAINT online_game_lobbies_game_type_check
-        CHECK (game_type IN ('connect','dots','memory','word','match','find','number','sort','carrom','gravity','snowball','darts','chips'))
+        CHECK (game_type IN ('connect','dots','memory','word','match','find','number','sort','carrom','gravity','snowball','darts','chips','pool'))
         NOT VALID
       `);
     })().catch(error => {
@@ -212,6 +212,7 @@ export async function handleInlineGameChosen(ctx) {
       : gameType === "gravity" ? "gravity_"
       : gameType === "snowball" ? "snowball_"
       : gameType === "chips" ? "potato_"
+      : gameType === "pool" ? "pool_"
       : "online_lobby_";
     // Potato's room must open the game app directly with its room ID.
     // The bot startapp link can fall back to the bot's default Mini App
