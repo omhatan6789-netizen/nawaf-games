@@ -16,6 +16,7 @@ interface TrayGridProps {
   showHiddenBombMarkers?: boolean;
   interactive?: boolean;
   shaking?: boolean;
+  pendingIndex?: number | null;
   label?: string;
   onCellClick?: (index: number) => void;
 }
@@ -27,6 +28,7 @@ export const TrayGrid: React.FC<TrayGridProps> = ({
   showHiddenBombMarkers = false,
   interactive = false,
   shaking = false,
+  pendingIndex = null,
   label,
   onCellClick,
 }) => {
@@ -68,7 +70,7 @@ export const TrayGrid: React.FC<TrayGridProps> = ({
               aria-label={`خانة ${cell.index + 1}`}
               className={`relative aspect-square rounded-[13px] sm:rounded-[15px] p-1.5 flex items-center justify-center transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-amber-300 ${wellClass} ${
                 isChipClickable
-                  ? 'cursor-pointer hover:scale-[1.04] active:scale-95'
+                  ? `cursor-pointer hover:scale-[1.04] active:scale-95 ${pendingIndex === cell.index ? 'ring-4 ring-amber-300 scale-95 animate-pulse' : ''}`
                   : 'cursor-default'
               }`}
             >
