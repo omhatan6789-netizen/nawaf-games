@@ -4,6 +4,11 @@ import { OWNER_ID, getRank } from "./ranks.js";
 
 const sessions = new Map();
 const MAX_IMAGES = 10;
+const COMMAND_TEXTS = new Set(["رتبتي", "رتبتي؟", "ايدي", "ايدي؟", "تعديل الميني", "تعديل الميني آب", "اوامر المطور", "أوامر المطور", "اوامر المطورين", "أوامر المطورين"]);
+export function clearStartEditorSessionForCommand(ctx) {
+  const text = ctx.message?.text?.trim();
+  if (text && (text.startsWith("/") || COMMAND_TEXTS.has(text))) sessions.delete(ctx.from?.id);
+}
 
 function db() {
   if (!pool) throw new Error("DATABASE_URL is not configured");
@@ -262,6 +267,15 @@ export async function handleStartEditorMessage(ctx) {
   const msg=ctx.message;
   const text=msg.text?.trim() || "";
   const userId=ctx.from.id;
+  if (text === "الغاء" || text === "إلغاء" || text === "الغاء التعديل" || text === "إلغاء التعديل") {
+    sessions.delete(userId);
+    await ctx.reply("تم إلغاء وضع تعديل الستارت.");
+    return true;
+  }
+  if (text.startsWith("/") || COMMAND_TEXTS.has(text)) {
+    sessions.delete(userId);
+    return false;
+  }
   const reply=async value=>ctx.reply(value,{reply_markup:backKeyboard()});
   if(session.action==="message"){
     const value=msg.text || msg.caption || "";
