@@ -128,9 +128,7 @@ export async function handleInlineGamesQuery(ctx) {
       const [title, description] = GAME_INFO[gameType];
       const inviteTitle = title.replace(/\s*🃏\s*$/, "");
       const room = await createLobby(gameType, ctx.from);
-      const roomUrl = gameType === "chips"
-        ? `https://nawaf-bot-node-xsna.onrender.com/chips/?room=${encodeURIComponent(room.id)}`
-        : `https://t.me/${username}?startapp=${room.startapp}`;
+      const roomUrl = `https://t.me/${username}?startapp=${room.startapp}`;
       const messageText = gameType === "word"
         ? `🔤 تحدي جماعي — ${title}\n\nبدأ ${playerName(ctx.from)} تحديًا في خمن الكلمة. افتحوا اللعبة من الزر بالأسفل وابدؤوا التحدي!`
       : `🎮 @${username} — ${inviteTitle}\n\nاضغطوا الزر بالأسفل لفتح اللعبة والانضمام إلى التحدي داخل الميني آب.`;
@@ -214,9 +212,7 @@ export async function handleInlineGameChosen(ctx) {
     // Potato's room must open the game app directly with its room ID.
     // The bot startapp link can fall back to the bot's default Mini App
     // and lose the potato room context.
-    const roomUrl = gameType === "chips"
-      ? `https://nawaf-bot-node-xsna.onrender.com/chips/?room=${encodeURIComponent(roomId)}`
-      : `https://t.me/${username}?startapp=${prefix}${roomId}`;
+    const roomUrl = `https://t.me/${username}?startapp=${prefix}${roomId}`;
 
     await ctx.api.editMessageMediaInline(
       chosen.inline_message_id,
