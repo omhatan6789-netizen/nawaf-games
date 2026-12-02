@@ -161,10 +161,12 @@ function nextQuestion(game) {
 }
 async function finish(ctx, game, winner) {
   game.finished = true;
-  const winners = [...game.players.values()].filter(p => p.team === winner);
+  const winners = winner ? [...game.players.values()].filter(p => p.team === winner) : [];
+  const result = winner
+    ? teams[winner].icon + " <b>" + teams[winner].label + " فاز!</b>\\nالفائزون: " + winners.map(p => p.name).join("، ")
+    : "🤝 انتهت اللعبة بالتعادل!";
   await ctx.api.editMessageText(game.chatId, game.messageId,
-    "<b>🏆 انتهت خلية الحروف!</b>\n\n" + teams[winner].icon + " <b>" + teams[winner].label + " فاز!</b>\n" +
-    "الفائزون: " + winners.map(p => p.name).join("، "),
+    "<b>🏆 انتهت خلية الحروف!</b>\\n\\n" + result,
     { parse_mode: "HTML", reply_markup: { inline_keyboard: [] } });
   activeLetterCells.delete(game.chatId);
   unlockBigGame(game.chatId, "letter_cells");
