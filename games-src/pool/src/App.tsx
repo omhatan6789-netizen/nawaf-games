@@ -208,6 +208,19 @@ export default function App() {
     const loadBalance = async () => {
       attempts += 1;
       try {
+        // The original merged Pool ZIP stored gems in localStorage only.
+        // Import that balance once into the server ledger before reading it.
+        // The server uses INSERT ... ON CONFLICT DO NOTHING, so existing
+        // online balances and admin grants are never overwritten.
+        const initResponse = await fetch('/api/game/gems/initialize', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' },
+          body: JSON.stringify({
+            initData: telegramInitData,
+            legacyGems: Math.max(0, Math.floor(Number(gemsRef.current) || 0)),
+          }),
+        });
+        if (!initResponse.ok) throw new Error('Could not initialize gem balance');
         const response = await fetch(
           '/api/game/gems?initData=' + encodeURIComponent(telegramInitData),
           { cache: 'no-store', headers: { 'cache-control': 'no-cache' } }
