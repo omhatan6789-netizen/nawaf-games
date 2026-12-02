@@ -65,18 +65,38 @@ export async function changeGameGems(userId, delta) {
   if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1000000000000) {
     throw new Error("Invalid gem delta");
   }
-  const result = await db().query(
-    `INSERT INTO game_gems (user_id, gems, updated_at)
-     SELECT $1::text, $2::bigint, NOW()
-     WHERE $2::bigint >= 0
-     ON CONFLICT (user_id) DO UPDATE
-       SET gems = game_gems.gems + EXCLUDED.gems, updated_at = NOW()
-     WHERE game_gems.gems + EXCLUDED.gems >= 0
-     RETURNING gems`,
-    [String(userId), amount]
-  );
-  if (!result.rowCount) return { ok: false, insufficient: true };
-  return { ok: true, gems: Number(result.rows[0].gems) };
+
+  const client = await db().connect();
+  try {
+    // Update existing balances atomically. A negative delta that would make
+    // the balance negative simply returns no row and is rejected below.
+    const updated = await client.query(
+      `UPDATE game_gems
+       SET gems = gems + $2::bigint, updated_at = NOW()
+       WHERE user_id = $1::text AND gems + $2::bigint >= 0
+       RETURNING gems`,
+      [String(userId), amount]
+    );
+    if (updated.rowCount) {
+      return { ok: true, gems: Number(updated.rows[0].gems) };
+    }
+
+    // Never create a new balance from a deduction. For a positive grant,
+    // ON CONFLICT safely handles two first-time grants arriving together.
+    if (amount < 0) return { ok: false, insufficient: true };
+
+    const inserted = await client.query(
+      `INSERT INTO game_gems (user_id, gems, updated_at)
+       VALUES ($1::text, $2::bigint, NOW())
+       ON CONFLICT (user_id) DO UPDATE
+         SET gems = game_gems.gems + EXCLUDED.gems, updated_at = NOW()
+       RETURNING gems`,
+      [String(userId), amount]
+    );
+    return { ok: true, gems: Number(inserted.rows[0].gems) };
+  } finally {
+    client.release();
+  }
 }
 
 export async function addGameGems(userId, amount) {
