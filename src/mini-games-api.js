@@ -130,6 +130,18 @@ export function registerMiniGameRoutes(app,pool,token){
   const q=await c.query("UPDATE connect4_games SET board=$2::jsonb,status=$3,last_move=$4,winning_cells=$5::jsonb,bot_move_pending=$6,turn_started_at=NOW(),updated_at=NOW() WHERE id=$1 RETURNING *",
    [row.id,JSON.stringify(b),status,col,JSON.stringify(cells),status==="playing"]);return connectState(q.rows[0],u.id);
  })}));
+ route(app,"/api/online/withdraw",pool,token,async(body,u)=>{
+  if(String(body.game_type||"")!=="connect")throw err("الانسحاب غير متاح لهذا النوع من الألعاب");
+  const game=await locked(pool,"SELECT * FROM connect4_games WHERE id=$1 AND (user_id=$2 OR player2_id=$2) FOR UPDATE",[body.game_id,u.id],async(c,row)=>{
+   if(row.game_mode!=="human")throw err("هذه ليست مباراة أونلاين");
+   if(row.status!=="playing")return connectState(row,u.id);
+   const winnerId=Number(u.id)===Number(row.user_id)?Number(row.player2_id):Number(row.user_id);
+   await settleConnect4Wager(c,row,winnerId);
+   const q=await c.query("UPDATE connect4_games SET status='won',winner_id=$2,turn_player_id=$2,turn_started_at=NOW(),updated_at=NOW() WHERE id=$1 RETURNING *",[row.id,winnerId]);
+   return connectState(q.rows[0],u.id);
+  });
+  return {result:{game}};
+ });
  route(app,"/api/connect4/bot-move",pool,token,async(body,u)=>({game:await locked(pool,"SELECT * FROM connect4_games WHERE id=$1 AND user_id=$2 FOR UPDATE",[body.game_id,u.id],async(c,row)=>{
   if(row.game_mode!=="bot")throw err("المباراة غير موجودة");if(row.status!=="playing"||!row.bot_move_pending)return connectState(row,u.id);
   const b=dec(row.board),col=botMove(b,row.difficulty);if(col!==null)drop(b,col,2);const cells=col===null?[]:(win(b,2)||[]),status=cells.length?"lost":legal(b).length?"playing":"draw";
