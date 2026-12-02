@@ -1,7 +1,7 @@
 import { pool } from "./db.js";
 import { OWNER_ID } from "./ranks.js";
 import { getMusicAccountClient } from "./account-clock.js";
-import { saveTargetUser } from "./moderation-store.js";
+import { saveTargetUser, getUserByUsername } from "./moderation-store.js";
 
 function db() {
   if (!pool) throw new Error("DATABASE_URL is not configured");
@@ -20,23 +20,60 @@ export async function ensurePoolGemsSchema() {
 
 async function resolveTarget(ctx, token) {
   const reply = ctx.message?.reply_to_message?.from;
-  if (reply) {
-    const assistant = await getMusicAccountClient();
-    const resolved = await assistant.getUser(String(reply.id));
-    const target = resolved?.id
-      ? { id: Number(resolved.id), username: resolved.username || reply.username || null, first_name: resolved.firstName || reply.first_name || "" }
-      : { id: Number(reply.id), username: reply.username || null, first_name: reply.first_name || "" };
+  if (reply?.id) {
+    // The replied-to Telegram message already gives us the authoritative ID.
+    // Enrich it with the music account when possible, but don't fail the grant
+    // just because that account has never opened a chat with this user.
+    let resolved = null;
+    try {
+      const assistant = await getMusicAccountClient();
+      resolved = await assistant.getUser(String(reply.id));
+    } catch (error) {
+      console.warn("[POOL GEMS] Music-account lookup for replied user failed:", error?.message || error);
+    }
+    const target = {
+      id: Number(resolved?.id || reply.id),
+      username: resolved?.username || reply.username || null,
+      first_name: resolved?.firstName || reply.first_name || "",
+    };
     await saveTargetUser(target);
     return target;
   }
+
   if (!token) return null;
-  const assistant = await getMusicAccountClient();
-  const user = await assistant.getUser(token.startsWith("@") ? token.slice(1) : token);
-  if (!user?.id) return null;
+  // A numeric Telegram ID is already an exact identifier; avoid MTProto
+  // getUser(), which can fail for IDs not present in the music account's peers.
+  if (/^\d+$/.test(token)) {
+    const target = { id: Number(token), username: null, first_name: "" };
+    if (!Number.isSafeInteger(target.id) || target.id <= 0) return null;
+    await saveTargetUser(target);
+    return target;
+  }
+
+  const username = token.replace(/^@/, "");
+  try {
+    const assistant = await getMusicAccountClient();
+    const user = await assistant.getUser(username);
+    if (user?.id) {
+      const target = {
+        id: Number(user.id),
+        username: user.username || username,
+        first_name: user.firstName || user.first_name || user.title || "",
+      };
+      await saveTargetUser(target);
+      return target;
+    }
+  } catch (error) {
+    console.warn("[POOL GEMS] Music-account username lookup failed:", error?.message || error);
+  }
+
+  // Fall back to users previously seen and indexed by moderation features.
+  const stored = await getUserByUsername(username);
+  if (!stored?.user_id) return null;
   const target = {
-    id: Number(user.id),
-    username: user.username || null,
-    first_name: user.firstName || user.first_name || user.title || "",
+    id: Number(stored.user_id),
+    username: stored.username || username,
+    first_name: stored.first_name || "",
   };
   await saveTargetUser(target);
   return target;
@@ -78,7 +115,7 @@ export async function handlePoolGemsCommand(ctx) {
       [String(target.id), amount]
     );
     const username = target.username ? "@" + target.username : "بدون يوزر";
-    await ctx.reply(`💎 تمت إضافة الجواهر بنجاح!\\n\\n👤 المستخدم: ${username}\\n🆔 الآيدي: ${target.id}\\n➕ المضاف: ${amount.toLocaleString("en-US")} جوهرة\\n💰 الرصيد الجديد: ${Number(result.rows[0].gems).toLocaleString("en-US")} جوهرة`);
+    await ctx.reply(`💎 تمت إضافة الجواهر بنجاح!\n\n👤 المستخدم: ${username}\n🆔 الآيدي: ${target.id}\n➕ المضاف: ${amount.toLocaleString("en-US")} جوهرة\n💰 الرصيد الجديد: ${Number(result.rows[0].gems).toLocaleString("en-US")} جوهرة`);
   } catch (error) {
     console.error("[POOL GEMS] Grant failed:", error?.message || error);
     await ctx.reply("❌ تعذر إضافة الجواهر. تحقق من اليوزر أو حاول مرة أخرى.");
