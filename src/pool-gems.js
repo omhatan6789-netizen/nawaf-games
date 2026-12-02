@@ -33,7 +33,15 @@ async function resolveTarget(ctx, token) {
     return target;
   }
 
-  if (!token) return null;
+  if (!token) {
+    const sender = ctx.from;
+    if (!sender?.id) return null;
+    return {
+      id: Number(sender.id),
+      username: sender.username || null,
+      first_name: sender.first_name || "",
+    };
+  }
   // A numeric Telegram ID is already an exact identifier; avoid MTProto
   // getUser(), which can fail for IDs not present in the music account's peers.
   if (/^\d+$/.test(token)) {
@@ -80,7 +88,7 @@ export async function handlePoolGemsCommand(ctx) {
 
   const match = text.match(/^اضف جواهر\s+(\d+)\s*(.*)$/s);
   if (!match) {
-    await ctx.reply("الصيغة الصحيحة: اضف جواهر 5000 @username\nأو رد على رسالة الشخص واكتب: اضف جواهر 5000");
+    await ctx.reply("الصيغة: اضف جواهر 5000 لإضافة الجواهر لحسابك، أو اضف جواهر 5000 @username، أو رد على رسالة اللاعب واكتب: اضف جواهر 5000.");
     return true;
   }
   const amount = Number(match[1]);
