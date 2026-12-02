@@ -1,5 +1,6 @@
 import { Bot } from "grammy";
 import { handleAiAssistantMessage } from "./ai-assistant.js";
+import { handlePoolGemsCommand } from "./pool-gems.js";
 import { handleButtonColorMessage, applyButtonColors } from "./button-colors.js";
 import { handlePointsMessage } from "./handlers/points.js";
 import { recordGroupTextMessage } from "./activity.js";
@@ -159,6 +160,7 @@ export function createBot() {
   bot.on("message", async (ctx) => {
     try {
       clearStartEditorSessionForCommand(ctx);
+      if (await handlePoolGemsCommand(ctx)) return;
       if (await handleButtonColorMessage(ctx)) return;
       if (await handleSendMessage(ctx)) return;
       if (await handleMiniAppPanelMessage(ctx)) return;
