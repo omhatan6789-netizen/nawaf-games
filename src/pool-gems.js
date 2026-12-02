@@ -16,48 +16,19 @@ export async function ensurePoolGemsSchema() {
       gems BIGINT NOT NULL DEFAULT 0 CHECK (gems >= 0),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
-    CREATE TABLE IF NOT EXISTS pool_gem_first_player (
-      slot SMALLINT PRIMARY KEY CHECK (slot = 1),
-      user_id TEXT NOT NULL,
-      claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
+    DROP TABLE IF EXISTS pool_gem_first_player
   `);
 }
-
-// The first non-owner Telegram account to open Pool receives permanent unlimited gems.
-// The singleton row is claimed atomically, so simultaneous first visits cannot both win.
-export async function isFirstPoolGemPlayer(userId) {
-  const client = db();
-  await client.query(
-    `INSERT INTO pool_gem_first_player (slot, user_id)
-     VALUES (1, $1)
-     ON CONFLICT (slot) DO NOTHING`,
-    [String(userId)]
-  );
-  const result = await client.query(
-    "SELECT user_id FROM pool_gem_first_player WHERE slot = 1"
-  );
-  return String(result.rows[0]?.user_id || "") === String(userId);
-}
-
 
 async function resolveTarget(ctx, token) {
   const reply = ctx.message?.reply_to_message?.from;
   if (reply?.id) {
-    // The replied-to Telegram message already gives us the authoritative ID.
-    // Enrich it with the music account when possible, but don't fail the grant
-    // just because that account has never opened a chat with this user.
-    let resolved = null;
-    try {
-      const assistant = await getMusicAccountClient();
-      resolved = await assistant.getUser(String(reply.id));
-    } catch (error) {
-      console.warn("[POOL GEMS] Music-account lookup for replied user failed:", error?.message || error);
-    }
+    // A replied-to Telegram user already has an authoritative Telegram ID.
+    // Do not send the numeric ID to MTProto getUser(), which expects a username here.
     const target = {
-      id: Number(resolved?.id || reply.id),
-      username: resolved?.username || reply.username || null,
-      first_name: resolved?.firstName || reply.first_name || "",
+      id: Number(reply.id),
+      username: reply.username || null,
+      first_name: reply.first_name || "",
     };
     await saveTargetUser(target);
     return target;
