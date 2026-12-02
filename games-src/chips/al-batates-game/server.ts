@@ -425,6 +425,50 @@ async function startServer() {
   const app = express();
   const server = http.createServer(app);
 
+  // Compatible with nawaf-games/src/inline-games.js.
+  // Pre-create the in-memory room so Telegram can open it via potato_<code>.
+  app.post('/api/internal/inline-room', (req, res) => {
+    if (process.env.BOT_TOKEN && req.headers['x-bot-token'] !== process.env.BOT_TOKEN) {
+      res.status(403).json({ ok: false, error: 'Forbidden' });
+      return;
+    }
+
+    const clientId = req.body?.userId
+      ? `tg_${String(req.body.userId)}`
+      : `c_${Date.now()}`;
+    const name = String(req.body?.name || '').trim().slice(0, 22) || 'لاعب ١';
+    const code = generateRoomCode();
+    const room: RoomState = {
+      code,
+      phase: 'LOBBY',
+      players: [
+        {
+          slot: 0,
+          clientId,
+          name,
+          ws: null,
+          bombs: [],
+          ready: false,
+          hearts: MAX_HEARTS,
+          board: createEmptyBoard(),
+          rematchRequested: false,
+        },
+      ],
+      turnSlot: 0,
+      prepTimer: PREP_DURATION_SEC,
+      countdownValue: 3,
+      turnTimer: TURN_DURATION_SEC,
+      revealTimer: REVEAL_DURATION_SEC,
+      isResolvingPick: false,
+      winnerSlot: null,
+      withdrawnSlot: null,
+      intervalId: null,
+      timeouts: [],
+    };
+    rooms.set(code, room);
+    res.json({ ok: true, gameType: 'chips', roomId: code });
+  });
+
   app.get('/api/download-zip', async (_req, res) => {
     try {
       const zip = new JSZip();
