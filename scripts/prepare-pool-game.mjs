@@ -3,10 +3,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
-const archive = path.join(root, 'imports', 'nawaf-games-pool-integrated.zip');
+const archive = path.join(root, 'imports', 'nawaf-games-pool-gems-merged.zip');
 const temp = path.join(root, '.tmp-pool-import');
 const dest = path.join(root, 'games-src', 'pool');
-if (!fs.existsSync(archive)) throw new Error('Missing imports/nawaf-games-pool-integrated.zip');
+if (!fs.existsSync(archive)) throw new Error('Missing imports/nawaf-games-pool-gems-merged.zip');
 fs.rmSync(temp, { recursive: true, force: true });
 fs.mkdirSync(temp, { recursive: true });
 execFileSync('unzip', ['-q', '-o', archive, '-d', temp]);
