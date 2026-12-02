@@ -2,12 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bomb,
-  Copy,
   Download,
   Globe,
   LogOut,
   Play,
-  Share2,
   Shuffle,
   Sparkles,
   Timer,
@@ -268,7 +266,8 @@ function createTrayWithBombs(bombIndices: number[]): TrayCell[] {
 
 export default function App() {
   const initialRoomCode = useMemo(() => getInitialRoomCodeFromUrl(), []);
-  const clientId = useMemo(() => getStableClientId(), []);
+  const [clientId, setClientId] = useState<string>(() => getStableClientId());
+  const [telegramIdentityReady, setTelegramIdentityReady] = useState<boolean>(false);
 
   const [screen, setScreen] = useState<Screen>(() =>
     initialRoomCode ? 'online_lobby' : 'home'
@@ -360,7 +359,13 @@ export default function App() {
       tg?.expand?.();
       tg?.setHeaderColor?.('#35090d');
       tg?.setBackgroundColor?.('#100709');
-      setPlayerName(getTelegramPlayerName());
+      const resolveIdentity = () => {
+        setPlayerName(getTelegramPlayerName());
+        setClientId(getStableClientId());
+        setTelegramIdentityReady(true);
+      };
+      if (tg?.initDataUnsafe?.user?.id) resolveIdentity();
+      else window.setTimeout(resolveIdentity, 250);
     } catch {
       // Ignore outside Telegram
     }
@@ -591,7 +596,7 @@ export default function App() {
 
   // Auto-join online room if ?room= or start_param was provided
   useEffect(() => {
-    if (!initialRoomCode || autoJoinedRef.current) return;
+    if (!initialRoomCode || !telegramIdentityReady || autoJoinedRef.current) return;
     autoJoinedRef.current = true;
     const myName = getTelegramPlayerName();
     connectOnlineWs((ws) => {
@@ -604,7 +609,7 @@ export default function App() {
         })
       );
     });
-  }, [clientId, connectOnlineWs, initialRoomCode]);
+  }, [clientId, connectOnlineWs, initialRoomCode, telegramIdentityReady]);
 
   const handleCreateRoom = () => {
     const myName = playerName.trim() || 'أنت';
@@ -636,36 +641,6 @@ export default function App() {
         })
       );
     });
-  };
-
-  const copyInviteLink = async () => {
-    const url = `${window.location.origin}?room=${roomCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast(`تم نسخ رابط الدعوة (${roomCode})`);
-    } catch {
-      showToast(`كود الغرفة: ${roomCode}`);
-    }
-  };
-
-  const shareTelegramInvite = () => {
-    const url = `${window.location.origin}?room=${roomCode}`;
-    const text = `🥔 تحداني في لعبة البطاطس!\nكود الغرفة: ${roomCode}`;
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
-    try {
-      const tg = (
-        window as unknown as {
-          Telegram?: { WebApp?: { openTelegramLink?: (u: string) => void } };
-        }
-      ).Telegram?.WebApp;
-      if (tg?.openTelegramLink) {
-        tg.openTelegramLink(shareUrl);
-        return;
-      }
-    } catch {
-      // Fallback
-    }
-    void copyInviteLink();
   };
 
   const handleWithdraw = useCallback(() => {
@@ -1288,31 +1263,6 @@ export default function App() {
             </div>
           ) : (
             <div className="nawaf-panel space-y-4 p-4">
-              <div className="rounded-2xl border border-white/15 bg-black/35 p-3.5 text-center">
-                <div className="text-xs font-bold text-white/60">كود الغرفة</div>
-                <div className="mt-1 text-3xl font-black tracking-widest text-amber-300 tabular-nums">
-                  {roomCode}
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={shareTelegramInvite}
-                    className="nawaf-choice flex items-center justify-center gap-1.5 py-2 text-xs"
-                  >
-                    <Share2 className="h-3.5 w-3.5 text-sky-300" />
-                    <span>مشاركة بتيليجرام</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={copyInviteLink}
-                    className="nawaf-choice flex items-center justify-center gap-1.5 py-2 text-xs"
-                  >
-                    <Copy className="h-3.5 w-3.5 text-amber-300" />
-                    <span>نسخ الرابط</span>
-                  </button>
-                </div>
-              </div>
-
               <div className="space-y-2">
                 <div className="text-xs font-extrabold text-white/75">
                   اللاعبون ({lobbyPlayers.length} / 2)
