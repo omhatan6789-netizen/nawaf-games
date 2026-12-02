@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import httpProxy from "http-proxy";
 import { createBot } from "./bot.js";
+import { ensurePoolGemsSchema } from "./pool-gems.js";
 import { startAccountClock } from "./account-clock.js";
 import { startAutoPrivateReply } from "./auto-private-reply.js";
 import { startMusicAccountReplies } from "./music-account-replies.js";
@@ -77,7 +78,7 @@ function verifyTelegramWebAppInitData(initData) {
   const dataCheckString = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `${key}=${value}`)
-    .join("\\n");
+    .join("\n");
   const secretKey = crypto.createHmac("sha256", "WebAppData").update(process.env.BOT_TOKEN).digest();
   const calculated = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
   const left = Buffer.from(calculated, "hex");
@@ -94,13 +95,7 @@ function verifyTelegramWebAppInitData(initData) {
 }
 
 if (pool) {
-  pool.query(`
-    CREATE TABLE IF NOT EXISTS pool_gem_balances (
-      user_id TEXT PRIMARY KEY,
-      gems BIGINT NOT NULL DEFAULT 0 CHECK (gems >= 0),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `).catch(error => console.error("[POOL GEMS] Schema initialization failed:", error));
+  ensurePoolGemsSchema().catch(error => console.error("[POOL GEMS] Schema initialization failed:", error));
 }
 
 app.get("/api/pool/gems", async (req, res) => {
