@@ -135,11 +135,17 @@ export default function App() {
           ? current
           : next
       );
+      return Boolean(next.userId && next.initData);
     };
     window.Telegram?.WebApp?.ready?.();
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      const ready = refreshTelegramSession();
+      if (ready || attempts >= 20) window.clearInterval(timer);
+    }, 250);
     refreshTelegramSession();
-    const timer = window.setTimeout(refreshTelegramSession, 300);
-    return () => window.clearTimeout(timer);
+    return () => window.clearInterval(timer);
   }, []);
 
 
@@ -189,19 +195,33 @@ export default function App() {
   }, [isUnlimitedGems, telegramInitData]);
 
   useEffect(() => {
-    if (isUnlimitedGems || !telegramInitData) return;
+    if (!telegramInitData) return;
     let cancelled = false;
-    fetch('/api/pool/gems?initData=' + encodeURIComponent(telegramInitData), { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (cancelled || !data?.ok || !Number.isFinite(Number(data.gems))) return;
-        const balance = Math.max(0, Math.floor(Number(data.gems)));
-        gemsRef.current = balance;
-        setGems(balance);
-        localStorage.setItem('nawaf_pool_gems', String(balance));
-      }).catch(() => {});
+    let attempts = 0;
+    const loadBalance = async () => {
+      attempts += 1;
+      try {
+        const response = await fetch(
+          '/api/pool/gems?initData=' + encodeURIComponent(telegramInitData),
+          { cache: 'no-store', headers: { 'cache-control': 'no-cache' } }
+        );
+        const data = response.ok ? await response.json() : null;
+        if (cancelled) return;
+        if (data?.ok && Number.isFinite(Number(data.gems))) {
+          const balance = Math.max(0, Math.floor(Number(data.gems)));
+          gemsRef.current = balance;
+          setGems(balance);
+          localStorage.setItem('nawaf_pool_gems', String(balance));
+          return;
+        }
+        if (attempts < 5) window.setTimeout(loadBalance, 500);
+      } catch {
+        if (!cancelled && attempts < 5) window.setTimeout(loadBalance, 500);
+      }
+    };
+    loadBalance();
     return () => { cancelled = true; };
-  }, [isUnlimitedGems, telegramInitData]);
+  }, [telegramInitData]);
 
   const handlePurchaseCue = useCallback((cueId: string, price: number): boolean => {
     const spec = getPoolCueById(cueId);
