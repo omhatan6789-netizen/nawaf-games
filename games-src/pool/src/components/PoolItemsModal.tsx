@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Gem, Heart, Lock, X } from 'lucide-react';
+import { Check, Heart, X } from 'lucide-react';
 import {
   POOL_CUES,
   POOL_THEMES,
@@ -105,54 +105,19 @@ export function PoolItemsModal({
     });
   };
 
-  const isCueUnlocked = (cue: PoolCueSpec) => {
-    const price = cue.price ?? 0;
-    return price <= 0 || unlockedCueIds.includes(cue.id);
-  };
+  const isCueUnlocked = (_cue: PoolCueSpec) => true;
 
   const handleCueClick = (cue: PoolCueSpec) => {
-    const price = cue.price ?? 0;
-    if (isCueUnlocked(cue)) {
-      setDraftCueId(cue.id);
-      setNotice(null);
-      return;
-    }
-    if (gems < price) {
-      poolSound.playLocked();
-      setNotice({
-        type: 'error',
-        text: `مامعك ${price}! رصيدك الحالي ${gems} — اربح مباريات ضد البوت أو أونلاين لجمع ${price}`,
-      });
-      return;
-    }
+    setDraftCueId(cue.id);
     setNotice(null);
-    setPendingBuyCue(cue);
+    setPendingBuyCue(null);
   };
 
   const handleConfirmPurchase = () => {
     if (!pendingBuyCue) return;
-    const price = pendingBuyCue.price ?? 70;
-    const ok = onPurchaseCue(pendingBuyCue.id, price);
-    if (!ok) {
-      poolSound.playLocked();
-      setPendingBuyCue(null);
-      setNotice({
-        type: 'error',
-        text: `مامعك ${price}! رصيدك الحالي ${gems}`,
-      });
-      return;
-    }
-    poolSound.playPurchase();
     setDraftCueId(pendingBuyCue.id);
-    onConfirm({
-      cueId: pendingBuyCue.id,
-      themeId: draftThemeId,
-      effectId: currentEffectId,
-    });
-    setNotice({
-      type: 'success',
-      text: 'تم تجهيز العصا!',
-    });
+    onConfirm({ cueId: pendingBuyCue.id, themeId: draftThemeId, effectId: currentEffectId });
+    setNotice({ type: 'success', text: 'تم تجهيز العصا!' });
     setPendingBuyCue(null);
   };
 
@@ -266,7 +231,7 @@ export function PoolItemsModal({
               const price = cue.price ?? 0;
               const unlocked = isCueUnlocked(cue);
               const selected = unlocked && draftCueId === cue.id;
-              const canAfford = gems >= price;
+              const canAfford = true;
               const fav = Boolean(favorites[cue.id]);
               const customSpriteUrl = POOL_CUE_SPRITE_URLS[cue.id];
               return (
@@ -283,23 +248,10 @@ export function PoolItemsModal({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      {!unlocked ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black text-amber-300">
-                          <Lock className="h-3 w-3" />
-                          <Gem className="h-3 w-3 text-sky-400" />
-                          {price}
-                        </span>
-                      ) : price > 0 ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
-                          <Check className="h-3 w-3" />
-                          مملوكة
-                        </span>
-                      ) : (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
-                          {selected && <Check className="h-3 w-3" />}
-                          مجاني
-                        </span>
-                      )}
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
+                        {selected && <Check className="h-3 w-3" />}
+                        مجاني
+                      </span>
                     </div>
 
                     <button
@@ -326,43 +278,18 @@ export function PoolItemsModal({
                           alt={cue.name}
                           referrerPolicy="no-referrer"
                           className={`h-11 w-full max-w-[245px] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)] sm:h-12 ${
-                            !unlocked ? 'opacity-55' : ''
+                            ''
                           }`}
                         />
                       ) : (
                         <CuePreviewCanvas cue={cue} />
                       )}
-                      {!unlocked && (
-                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-400/50 bg-[#0b101b]/90 text-amber-300 shadow-lg">
-                            <Lock className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                      )}
+
                     </div>
 
-                    {unlocked ? (
-                      <span
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black ${
-                          selected
-                            ? 'bg-sky-500 text-white'
-                            : 'bg-white/10 text-white/75'
-                        }`}
-                      >
-                        {selected ? 'مُجهزة' : 'تجهيز'}
-                      </span>
-                    ) : (
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black ${
-                          canAfford
-                            ? 'bg-amber-400 text-[#111827] shadow-sm'
-                            : 'border border-white/10 bg-white/8 text-white/65'
-                        }`}
-                      >
-                        <Lock className="h-3 w-3" />
-                        <span>{canAfford ? `شراء ${price}` : `${price}`}</span>
-                      </span>
-                    )}
+                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black ${selected ? 'bg-sky-500 text-white' : 'bg-white/10 text-white/75'}`}>
+                      {selected ? 'مُجهزة' : 'تجهيز'}
+                    </span>
                   </div>
                 </div>
               );
