@@ -44,20 +44,20 @@ async function resolveTarget(ctx, token) {
 
 export async function handlePoolGemsCommand(ctx) {
   const text = ctx.message?.text?.trim() || "";
-  if (!/^اضف جواهر(?:\\s|$)/.test(text)) return false;
+  if (!/^اضف جواهر(?:\s|$)/.test(text)) return false;
   if (ctx.chat?.type !== "private") return false;
   if (Number(ctx.from?.id) !== OWNER_ID) {
     await ctx.reply("❌ هذا الأمر متاح للمالك فقط.");
     return true;
   }
 
-  const match = text.match(/^اضف جواهر\\s+(\\d+)\\s*(.*)$/s);
+  const match = text.match(/^اضف جواهر\s+(\\d+)\s*(.*)$/s);
   if (!match) {
     await ctx.reply("الصيغة الصحيحة: اضف جواهر 5000 @username\nأو رد على رسالة الشخص واكتب: اضف جواهر 5000");
     return true;
   }
   const amount = Number(match[1]);
-  const token = match[2].trim().split(/\\s+/)[0] || null;
+  const token = match[2].trim().split(/\s+/)[0] || null;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000) {
     await ctx.reply("❌ اكتب عددًا صحيحًا من 1 إلى 1,000,000,000.");
     return true;
