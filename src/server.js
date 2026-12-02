@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "node:crypto";
 import express from "express";
 import helmet from "helmet";
 import path from "node:path";
@@ -66,6 +67,78 @@ const gameProxies = new Map();
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "1mb" }));
+
+function verifyTelegramWebAppInitData(initData) {
+  if (!initData || !process.env.BOT_TOKEN) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (!hash) return null;
+  params.delete("hash");
+  const dataCheckString = [...params.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\\n");
+  const secretKey = crypto.createHmac("sha256", "WebAppData").update(process.env.BOT_TOKEN).digest();
+  const calculated = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+  const left = Buffer.from(calculated, "hex");
+  const right = Buffer.from(hash, "hex");
+  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) return null;
+  const authDate = Number(params.get("auth_date"));
+  if (!Number.isFinite(authDate) || Math.abs(Date.now() / 1000 - authDate) > 86400) return null;
+  try {
+    const user = JSON.parse(params.get("user") || "{}");
+    return user.id ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+if (pool) {
+  pool.query(`
+    CREATE TABLE IF NOT EXISTS pool_gem_balances (
+      user_id TEXT PRIMARY KEY,
+      gems BIGINT NOT NULL DEFAULT 0 CHECK (gems >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `).catch(error => console.error("[POOL GEMS] Schema initialization failed:", error));
+}
+
+app.get("/api/pool/gems", async (req, res) => {
+  try {
+    const user = verifyTelegramWebAppInitData(String(req.query.initData || ""));
+    if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
+    if (Number(user.id) === 8453977662) return res.json({ ok: true, gems: 0, unlimited: true });
+    const result = await pool.query("SELECT gems FROM pool_gem_balances WHERE user_id=$1", [String(user.id)]);
+    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0), unlimited: false });
+  } catch (error) {
+    console.error("[POOL GEMS] Balance read failed:", error?.message || error);
+    res.status(503).json({ ok: false, error: "Could not read gem balance" });
+  }
+});
+
+app.post("/api/pool/gems", async (req, res) => {
+  try {
+    const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
+    if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
+    if (Number(user.id) === 8453977662) return res.json({ ok: true, unlimited: true });
+    const gems = Number(req.body?.gems);
+    if (!Number.isSafeInteger(gems) || gems < 0 || gems > 1000000000000) {
+      return res.status(400).json({ ok: false, error: "Invalid gem balance" });
+    }
+    await pool.query(
+      `INSERT INTO pool_gem_balances (user_id, gems, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET gems=EXCLUDED.gems, updated_at=NOW()`,
+      [String(user.id), gems]
+    );
+    res.set("Cache-Control", "no-store").json({ ok: true, gems });
+  } catch (error) {
+    console.error("[POOL GEMS] Balance write failed:", error?.message || error);
+    res.status(503).json({ ok: false, error: "Could not save gem balance" });
+  }
+});
+
+
 if (pool) {
   registerMiniGameRoutes(app, pool, process.env.BOT_TOKEN);
   registerWordGameRoutes(app, pool, process.env.BOT_TOKEN);
