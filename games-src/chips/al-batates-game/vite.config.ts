@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // This app is reverse-proxied under /chips; prefix built assets so
+    // Telegram deep-link launches load the JS/CSS instead of a blank page.
+    base: '/chips/',
     plugins: [
       react(),
       tailwindcss(),
