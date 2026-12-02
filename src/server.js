@@ -98,7 +98,7 @@ app.get("/api/pool/gems", async (req, res) => {
   try {
     const user = verifyTelegramWebAppInitData(String(req.query.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
-    if (Number(user.id) === 8453977662) return res.json({ ok: true, gems: 0, unlimited: true });
+    if (Number(user.id) === 8453977662) return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
     const result = await pool.query("SELECT gems FROM pool_gem_balances WHERE user_id=$1", [String(user.id)]);
     res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0), unlimited: false });
   } catch (error) {
