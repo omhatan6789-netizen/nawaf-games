@@ -51,7 +51,7 @@ export async function handlePoolGemsCommand(ctx) {
     return true;
   }
 
-  const match = text.match(/^اضف جواهر\s+(\\d+)\s*(.*)$/s);
+  const match = text.match(/^اضف جواهر\s+(\d+)\s*(.*)$/s);
   if (!match) {
     await ctx.reply("الصيغة الصحيحة: اضف جواهر 5000 @username\nأو رد على رسالة الشخص واكتب: اضف جواهر 5000");
     return true;
