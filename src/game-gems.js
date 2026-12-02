@@ -67,11 +67,11 @@ export async function changeGameGems(userId, delta) {
   }
   const result = await db().query(
     `INSERT INTO game_gems (user_id, gems, updated_at)
-     SELECT $1, $2, NOW()
-     WHERE $2 >= 0
+     SELECT $1::text, $2::bigint, NOW()
+     WHERE $2::bigint >= 0
      ON CONFLICT (user_id) DO UPDATE
-       SET gems = game_gems.gems + $2, updated_at = NOW()
-     WHERE game_gems.gems + $2 >= 0
+       SET gems = game_gems.gems + EXCLUDED.gems, updated_at = NOW()
+     WHERE game_gems.gems + EXCLUDED.gems >= 0
      RETURNING gems`,
     [String(userId), amount]
   );
