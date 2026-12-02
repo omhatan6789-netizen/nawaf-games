@@ -38,6 +38,7 @@ import { handleBigGameRouterMessage } from "./games/big-game-router.js";
 import { handleLiarMessage, handleLiarCallback } from "./games/liar.js";
 import { handlePenaltyMessage, handlePenaltyDirectionMessage, handlePenaltyDirectionCallback, handlePenaltyDistributionCallback } from "./games/penalties.js";
 import { handleWordRaceMessage, handleWordRaceCallback } from "./games/word-race.js";
+import { handleLetterCellsMessage, handleLetterCellsCallback } from "./games/letter-cells.js";
 import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback } from "./games/image-quiz.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 
@@ -125,6 +126,7 @@ export function createBot() {
   bot.callbackQuery(/^penalty:distribution:/, handlePenaltyDistributionCallback);
   bot.callbackQuery(/^penalty:direction:/, handlePenaltyDirectionCallback);
   bot.callbackQuery(/^wr:/, handleWordRaceCallback);
+  bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
   bot.callbackQuery(/^cmdmenu:/, async (ctx) => { await handleCommandsMenuCallback(ctx); });
@@ -173,6 +175,7 @@ export function createBot() {
       if (await handleLiarMessage(ctx)) return;
       if (await handlePenaltyMessage(ctx)) return;
       if (await handleWordRaceMessage(ctx)) return;
+      if (await handleLetterCellsMessage(ctx)) return;
       if (await handleImageQuizMessage(ctx)) return;
       if (await handleImageQuizPhoto(ctx)) return;
       if (await handleDemonNawafMessage(ctx)) return;
