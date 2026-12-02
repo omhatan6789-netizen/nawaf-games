@@ -188,10 +188,10 @@ export default function App() {
   const persistGemDelta = useCallback(async (delta: number) => {
     if (isUnlimitedGems || !telegramInitData || !Number.isSafeInteger(delta) || delta === 0) return null;
     try {
-      const response = await fetch('/api/pool/gems', {
+      const response = await fetch('/api/game/gems', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' },
-        body: JSON.stringify({ initData: telegramInitData, delta }),
+        body: JSON.stringify({ initData: telegramInitData, delta, ...(delta > 0 ? { game: 'pool', mode: playMode } : {}) }),
       });
       const data = response.ok ? await response.json() : null;
       if (!data?.ok) return null;
@@ -210,7 +210,7 @@ export default function App() {
     } catch {
       return null;
     }
-  }, [isUnlimitedGems, telegramInitData]);
+  }, [isUnlimitedGems, telegramInitData, playMode]);
 
   useEffect(() => {
     if (!telegramInitData) return;
@@ -220,7 +220,7 @@ export default function App() {
       attempts += 1;
       try {
         const response = await fetch(
-          '/api/pool/gems?initData=' + encodeURIComponent(telegramInitData),
+          '/api/game/gems?initData=' + encodeURIComponent(telegramInitData),
           { cache: 'no-store', headers: { 'cache-control': 'no-cache' } }
         );
         const data = response.ok ? await response.json() : null;
