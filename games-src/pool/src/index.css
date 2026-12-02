@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-display: 'Cairo', 'Tajawal', system-ui, sans-serif;
+    --font-body: 'Tajawal', 'Cairo', system-ui, sans-serif;
+    --font-clock: 'JetBrains Mono', ui-monospace, monospace;
+    --red: #b81728;
+    --crimson: #ed4054;
+    --crimson-dark: #94152a;
+    --gold: #e5bb76;
+    --bg-top: #78121b;
+    --bg-mid: #24090d;
+    --bg-bot: #100709;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(ellipse at 50% 0%, #78121b, #24090d 58%, #100709);
+    color: #ffffff;
+    font-family: var(--font-display);
+    user-select: none;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-clock {
+  font-family: var(--font-clock);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nawaf Bot Mini App exact shared UI styling for Setup & Lobby */
+.nawaf-setup-bg {
+  background: radial-gradient(ellipse at 50% 0%, #78121b, #24090d 58%, #100709);
+}
+
+.nawaf-panel {
+  border: 1px solid #ffffff22;
+  background: linear-gradient(145deg, #ffffff13, #09040670);
+  border-radius: 20px;
+  box-shadow: 0 12px 30px #00000055;
+}
+
+.nawaf-choice {
+  border: 1px solid #ffffff35;
+  border-radius: 15px;
+  background: #17090c;
+  color: #ffffff;
+  font-weight: 800;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  cursor: pointer;
+}
+
+.nawaf-choice:hover {
+  border-color: #ffffff66;
+}
+
+.nawaf-choice.active {
+  border-color: #ff9ba3;
+  background: linear-gradient(135deg, #a81321, #4d0a11);
+  box-shadow: 0 0 0 2px #ff5b672b;
+}
+
+.nawaf-primary {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  min-height: 54px;
+  font-size: 17px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ef4858, #9e0d1c);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #560811;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.nawaf-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #560811;
+}
+
+.nawaf-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nawaf-secondary {
+  width: 100%;
+  border: 1px solid #ffffff30;
+  border-radius: 14px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 800;
+  background: #ffffff13;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.nawaf-secondary:hover {
+  background: #ffffff1f;
+  border-color: #ffffff4d;
+}
+
+.nawaf-pill {
+  border: 1px solid #ffffff30;
+  background: #ffffff12;
+  color: #ffffff;
+  border-radius: 30px;
+  padding: 8px 14px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.nawaf-pill:hover {
+  background: #ffffff22;
+}
+
+@keyframes bannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(-5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-banner-pop {
+  animation: bannerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes screenFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-screen-in {
+  animation: screenFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-banner-pop,
+  .animate-screen-in {
+    animation: none !important;
+  }
+}

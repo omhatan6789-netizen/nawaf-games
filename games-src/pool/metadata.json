@@ -1,0 +1,6 @@
+{
+  "name": "الشطرنج — ألعاب نواف",
+  "description": "لعبة شطرنج لتيليجرام ميني آب بتصميم كلاسيكي وخلفية ليلية مع القمر والنجوم، تدعم طور الوقت (10 دقائق) والطور المفتوح بدون وقت، ضد البوت أو أونلاين.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
