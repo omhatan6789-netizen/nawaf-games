@@ -2,7 +2,7 @@ import { pool } from "./db.js";
 import { addGameGems } from "./game-gems.js";
 import { OWNER_ID } from "./ranks.js";
 import { getMusicAccountClient } from "./account-clock.js";
-import { saveTargetUser, getUserByUsername } from "./moderation-store.js";
+import { getUserByUsername } from "./moderation-store.js";
 
 function db() {
   if (!pool) throw new Error("DATABASE_URL is not configured");
@@ -30,7 +30,6 @@ async function resolveTarget(ctx, token) {
       username: reply.username || null,
       first_name: reply.first_name || "",
     };
-    await saveTargetUser(target);
     return target;
   }
 
@@ -40,7 +39,6 @@ async function resolveTarget(ctx, token) {
   if (/^\d+$/.test(token)) {
     const target = { id: Number(token), username: null, first_name: "" };
     if (!Number.isSafeInteger(target.id) || target.id <= 0) return null;
-    await saveTargetUser(target);
     return target;
   }
 
@@ -54,7 +52,6 @@ async function resolveTarget(ctx, token) {
         username: user.username || username,
         first_name: user.firstName || user.first_name || user.title || "",
       };
-      await saveTargetUser(target);
       return target;
     }
   } catch (error) {
@@ -69,7 +66,6 @@ async function resolveTarget(ctx, token) {
     username: stored.username || username,
     first_name: stored.first_name || "",
   };
-  await saveTargetUser(target);
   return target;
 }
 
