@@ -307,35 +307,6 @@ export function PoolItemsModal({
             تأكيد
           </button>
         </div>
-
-
-              <p className="mb-4 text-xs font-bold text-white/75">
-                السعر: <span className="text-sky-300">{pendingBuyCue.price ?? 70} جوهرة</span> ·
-                رصيدك بعد الشراء:{' '}
-                <span className="text-emerald-300">
-                  {Math.max(0, gems - (pendingBuyCue.price ?? 70))}
-                </span>
-              </p>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleConfirmPurchase}
-                  className="cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-black text-[#111827] shadow-md"
-                >
-                  شراء بـ {pendingBuyCue.price ?? 70} واللعب
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingBuyCue(null)}
-                  className="cursor-pointer rounded-xl bg-white/12 py-2.5 text-xs font-black text-white"
-                >
-                  إلغاء
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
