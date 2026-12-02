@@ -123,9 +123,8 @@ export default function App() {
     return { userId, initData };
   };
   const [telegramSession, setTelegramSession] = useState(readTelegramSession);
-  const telegramUserId = telegramSession.userId;
   const [serverUnlimitedGems, setServerUnlimitedGems] = useState(false);
-  const isUnlimitedGems = telegramUserId === 8453977662 || serverUnlimitedGems;
+  const isUnlimitedGems = serverUnlimitedGems;
   const telegramInitData = telegramSession.initData;
 
   useEffect(() => {
@@ -163,7 +162,6 @@ export default function App() {
 
   // Pool gems and unlocked cues (persisted locally)
   const [gems, setGems] = useState<number>(() => {
-    if (telegramUserId === 8453977662) return 999999999999;
     const raw = Number(localStorage.getItem('nawaf_pool_gems') || '0');
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   });
