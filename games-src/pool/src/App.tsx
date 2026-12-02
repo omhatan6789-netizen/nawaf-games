@@ -123,8 +123,7 @@ export default function App() {
     return { userId, initData };
   };
   const [telegramSession, setTelegramSession] = useState(readTelegramSession);
-  const [serverUnlimitedGems, setServerUnlimitedGems] = useState(false);
-  const isUnlimitedGems = serverUnlimitedGems;
+  const isUnlimitedGems = false;
   const telegramInitData = telegramSession.initData;
 
   useEffect(() => {
@@ -177,14 +176,6 @@ export default function App() {
   const unlockedCueIdsRef = useRef<string[]>(unlockedCueIds);
   gemsRef.current = gems;
   unlockedCueIdsRef.current = unlockedCueIds;
-  useEffect(() => {
-    if (isUnlimitedGems) {
-      gemsRef.current = 999999999999;
-      setGems(999999999999);
-      return;
-    }
-  }, [isUnlimitedGems]);
-
   const persistGemDelta = useCallback(async (delta: number) => {
     if (isUnlimitedGems || !telegramInitData || !Number.isSafeInteger(delta) || delta === 0) return null;
     try {
@@ -195,12 +186,6 @@ export default function App() {
       });
       const data = response.ok ? await response.json() : null;
       if (!data?.ok) return null;
-      if (data.unlimited) {
-        setServerUnlimitedGems(true);
-        gemsRef.current = 999999999999;
-        setGems(999999999999);
-        return 999999999999;
-      }
       if (!Number.isFinite(Number(data.gems))) return null;
       const balance = Math.max(0, Math.floor(Number(data.gems)));
       gemsRef.current = balance;
@@ -225,15 +210,7 @@ export default function App() {
         );
         const data = response.ok ? await response.json() : null;
         if (cancelled) return;
-        if (data?.ok && data.unlimited) {
-          setServerUnlimitedGems(true);
-          gemsRef.current = 999999999999;
-          setGems(999999999999);
-          localStorage.setItem('nawaf_pool_gems', '999999999999');
-          return;
-        }
         if (data?.ok && Number.isFinite(Number(data.gems))) {
-          setServerUnlimitedGems(false);
           const balance = Math.max(0, Math.floor(Number(data.gems)));
           gemsRef.current = balance;
           setGems(balance);
