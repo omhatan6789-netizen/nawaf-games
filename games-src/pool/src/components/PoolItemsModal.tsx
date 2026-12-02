@@ -151,7 +151,7 @@ export function PoolItemsModal({
     });
     setNotice({
       type: 'success',
-      text: 'تم شراء العصا وتجهيزها للعب!',
+      text: 'تم تجهيز العصا!',
     });
     setPendingBuyCue(null);
   };
@@ -169,30 +169,14 @@ export function PoolItemsModal({
     >
       <div className="animate-banner-pop relative flex max-h-[86dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#121621] text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-sky-400/30 bg-sky-500/15 px-2.5 py-1.5 text-xs font-black text-sky-300">
-            <Gem className="h-3.5 w-3.5 text-sky-400" />
-            <span>{gems > 100000000000 ? '∞' : gems}</span>
-          </div>
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+        <h3 className="m-0 text-base font-black text-white">اختيار العناصر</h3>
+        <button type="button" onClick={onClose} aria-label="إغلاق" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-white/8 text-white/80 hover:bg-white/15">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-          <div className="text-center">
-            <h3 className="m-0 text-base font-black text-white">اختيار العناصر</h3>
-            <span className="inline-block text-[10px] font-bold text-white/55">
-              رصيدك الحالي: {gems > 100000000000 ? '∞' : gems} جوهرة
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-white/8 text-white/80 hover:bg-white/15"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Tabs */}
+      {/* Tabs */}
         <div className="grid grid-cols-3 border-b border-white/10 bg-[#0d111a] px-2 pt-1 text-xs font-extrabold">
           <button
             type="button"
