@@ -90,6 +90,7 @@ interface PoolGameProps {
   onRegisterStream?: (handler: ((pkt: OnlineStreamPacket) => void) | null) => void;
   onExitToSetup: () => void;
   onLeaveOnlineRoom: () => void;
+  onCloseMiniApp: () => void;
 }
 
 interface SparkParticle {
@@ -368,6 +369,7 @@ export function PoolGame({
   onRegisterStream,
   onExitToSetup,
   onLeaveOnlineRoom,
+  onCloseMiniApp,
 }: PoolGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cueCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -3408,10 +3410,7 @@ export function PoolGame({
               )}
               <button
                 type="button"
-                onClick={() => {
-                  if (playMode === 'online') onLeaveOnlineRoom();
-                  else onExitToSetup();
-                }}
+                onClick={onCloseMiniApp}
                 className="w-full cursor-pointer rounded-2xl bg-white/12 py-2.5 text-sm font-black text-white"
               >
                 العودة للقائمة
