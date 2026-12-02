@@ -142,13 +142,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    if (isUnlimitedGems) {
-      gemsRef.current = 999999999999;
-      setGems(999999999999);
-      return;
-    }
-  }, [isUnlimitedGems]);
 
   const [screen, setScreen] = useState<'setup' | 'playing'>('setup');
   const [playMode, setPlayMode] = useState<PlayMode>(() =>
@@ -179,6 +172,13 @@ export default function App() {
   const unlockedCueIdsRef = useRef<string[]>(unlockedCueIds);
   gemsRef.current = gems;
   unlockedCueIdsRef.current = unlockedCueIds;
+  useEffect(() => {
+    if (isUnlimitedGems) {
+      gemsRef.current = 999999999999;
+      setGems(999999999999);
+      return;
+    }
+  }, [isUnlimitedGems]);
 
   const persistGemBalance = useCallback((nextGems: number) => {
     if (isUnlimitedGems || !telegramInitData) return;
