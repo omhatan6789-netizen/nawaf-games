@@ -186,12 +186,24 @@ export default function App() {
     }
   }, [isUnlimitedGems]);
 
-  const persistGemBalance = useCallback((nextGems: number) => {
-    if (isUnlimitedGems || !telegramInitData) return;
-    fetch('/api/pool/gems', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ initData: telegramInitData, gems: nextGems }),
-    }).catch(() => {});
+  const persistGemDelta = useCallback(async (delta: number) => {
+    if (isUnlimitedGems || !telegramInitData || !Number.isSafeInteger(delta) || delta === 0) return null;
+    try {
+      const response = await fetch('/api/pool/gems', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' },
+        body: JSON.stringify({ initData: telegramInitData, delta }),
+      });
+      const data = response.ok ? await response.json() : null;
+      if (!data?.ok || !Number.isFinite(Number(data.gems))) return null;
+      const balance = Math.max(0, Math.floor(Number(data.gems)));
+      gemsRef.current = balance;
+      setGems(balance);
+      localStorage.setItem('nawaf_pool_gems', String(balance));
+      return balance;
+    } catch {
+      return null;
+    }
   }, [isUnlimitedGems, telegramInitData]);
 
   useEffect(() => {
@@ -246,9 +258,9 @@ export default function App() {
     setUnlockedCueIds(nextUnlocked);
     localStorage.setItem('nawaf_pool_gems', String(nextGems));
     localStorage.setItem('nawaf_pool_unlocked_cues', JSON.stringify(nextUnlocked));
-    persistGemBalance(nextGems);
+    void persistGemDelta(-cost);
     return true;
-  }, [isUnlimitedGems, persistGemBalance]);
+  }, [isUnlimitedGems, persistGemDelta]);
 
   const handleEarnGems = useCallback((amount: number) => {
     if (isUnlimitedGems || !Number.isFinite(amount) || amount <= 0) return;
@@ -256,8 +268,8 @@ export default function App() {
     gemsRef.current = next;
     setGems(next);
     localStorage.setItem('nawaf_pool_gems', String(next));
-    persistGemBalance(next);
-  }, [isUnlimitedGems, persistGemBalance]);
+    void persistGemDelta(Math.floor(amount));
+  }, [isUnlimitedGems, persistGemDelta]);
 
   // Pool (Billiards) customization state (persisted free items)
   const [myCueId, setMyCueId] = useState<string>(() =>
