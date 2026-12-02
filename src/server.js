@@ -121,20 +121,18 @@ app.post("/api/pool/gems", async (req, res) => {
     }
     const result = await pool.query(
       `INSERT INTO pool_gem_balances (user_id, gems, updated_at)
-       VALUES ($1, GREATEST(0, $2), NOW())
+       SELECT $1, $2, NOW()
+       WHERE $2 >= 0
        ON CONFLICT (user_id) DO UPDATE
-         SET gems = CASE
-           WHEN $2 < 0 AND pool_gem_balances.gems < ABS($2) THEN pool_gem_balances.gems
-           ELSE pool_gem_balances.gems + $2
-         END,
-         updated_at = NOW()
+         SET gems = pool_gem_balances.gems + $2, updated_at = NOW()
+       WHERE pool_gem_balances.gems + $2 >= 0
        RETURNING gems`,
       [String(user.id), delta]
     );
-    if (delta < 0 && Number(result.rows[0]?.gems || 0) < 0) {
+    if (!result.rowCount) {
       return res.status(409).json({ ok: false, error: "Insufficient gems" });
     }
-    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0) });
+    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0].gems) });
   } catch (error) {
     console.error("[POOL GEMS] Balance write failed:", error?.message || error);
     res.status(503).json({ ok: false, error: "Could not save gem balance" });
