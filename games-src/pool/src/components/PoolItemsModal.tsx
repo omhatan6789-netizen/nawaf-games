@@ -14,9 +14,6 @@ interface PoolItemsModalProps {
   currentCueId: string;
   currentThemeId: string;
   currentEffectId: string;
-  gems: number;
-  unlockedCueIds: string[];
-  onPurchaseCue: (cueId: string, price: number) => boolean;
   onClose: () => void;
   onConfirm: (next: { cueId: string; themeId: string; effectId: string }) => void;
 }
@@ -56,16 +53,12 @@ export function PoolItemsModal({
   currentCueId,
   currentThemeId,
   currentEffectId,
-  gems,
-  unlockedCueIds,
-  onPurchaseCue,
   onClose,
   onConfirm,
 }: PoolItemsModalProps) {
   const [tab, setTab] = useState<'cues' | 'themes' | 'favorites'>('cues');
   const [draftCueId, setDraftCueId] = useState(currentCueId);
   const [draftThemeId, setDraftThemeId] = useState(currentThemeId);
-  const [showOwnedOnly, setShowOwnedOnly] = useState(false);
   const [favorites, setFavorites] = useState<Record<string, boolean>>(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('nawaf_pool_favorite_cues') || '{}');
@@ -74,15 +67,11 @@ export function PoolItemsModal({
       return {};
     }
   });
-  const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
-  const [pendingBuyCue, setPendingBuyCue] = useState<PoolCueSpec | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraftCueId(currentCueId);
       setDraftThemeId(currentThemeId);
-      setNotice(null);
-      setPendingBuyCue(null);
     }
   }, [open, currentCueId, currentThemeId]);
 
@@ -105,25 +94,13 @@ export function PoolItemsModal({
     });
   };
 
-  const isCueUnlocked = (_cue: PoolCueSpec) => true;
-
   const handleCueClick = (cue: PoolCueSpec) => {
     setDraftCueId(cue.id);
-    setNotice(null);
-    setPendingBuyCue(null);
-  };
-
-  const handleConfirmPurchase = () => {
-    if (!pendingBuyCue) return;
-    setDraftCueId(pendingBuyCue.id);
-    onConfirm({ cueId: pendingBuyCue.id, themeId: draftThemeId, effectId: currentEffectId });
-    setNotice({ type: 'success', text: 'تم تجهيز العصا!' });
-    setPendingBuyCue(null);
   };
 
   const favoriteCues = POOL_CUES.filter((c) => Boolean(favorites[c.id]));
   const baseCues = tab === 'favorites' ? favoriteCues : POOL_CUES;
-  const visibleCues = showOwnedOnly ? baseCues.filter(isCueUnlocked) : baseCues;
+  const visibleCues = baseCues;
 
   return (
     <div
@@ -188,24 +165,6 @@ export function PoolItemsModal({
           </button>
         </div>
 
-        {/* Feedback Banner (Insufficient Gems / Purchase Success) */}
-        {notice && (
-          <div
-            className={`mx-3.5 mt-2.5 flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-black ${
-              notice.type === 'error'
-                ? 'border-rose-400/50 bg-rose-500/20 text-rose-200'
-                : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-            }`}
-          >
-            {notice.type === 'error' ? (
-              <Lock className="h-4 w-4 shrink-0 text-rose-300" />
-            ) : (
-              <Check className="h-4 w-4 shrink-0 text-emerald-300" />
-            )}
-            <span className="flex-1">{notice.text}</span>
-          </div>
-        )}
-
         {/* Scrollable Content */}
         <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
           {(tab === 'cues' || tab === 'favorites') && visibleCues.length === 0 && (
@@ -228,10 +187,7 @@ export function PoolItemsModal({
 
           {(tab === 'cues' || tab === 'favorites') &&
             visibleCues.map((cue) => {
-              const price = cue.price ?? 0;
-              const unlocked = isCueUnlocked(cue);
-              const selected = unlocked && draftCueId === cue.id;
-              const canAfford = true;
+              const selected = draftCueId === cue.id;
               const fav = Boolean(favorites[cue.id]);
               const customSpriteUrl = POOL_CUE_SPRITE_URLS[cue.id];
               return (
@@ -241,9 +197,7 @@ export function PoolItemsModal({
                   className={`flex cursor-pointer flex-col gap-2 rounded-2xl border p-3 transition ${
                     selected
                       ? 'border-sky-400 bg-sky-500/12 shadow-[0_0_0_1px_rgba(56,189,248,0.45)]'
-                      : !unlocked
-                        ? 'border-amber-400/25 bg-[#171c2a] hover:border-amber-400/45'
-                        : 'border-white/10 bg-[#1a2030] hover:border-white/25'
+                      : 'border-white/10 bg-[#1a2030] hover:border-white/25'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -336,18 +290,8 @@ export function PoolItemsModal({
           )}
         </div>
 
-        {/* Footer: Owned toggle + Confirm */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#0d111a] px-4 py-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-white/75">
-            <input
-              type="checkbox"
-              checked={showOwnedOnly}
-              onChange={(e) => setShowOwnedOnly(e.target.checked)}
-              className="h-4 w-4 accent-sky-500"
-            />
-            <span>عرض المملوك فقط</span>
-          </label>
-
+        {/* Footer: Confirm selection */}
+        <div className="flex items-center justify-end gap-3 border-t border-white/10 bg-[#0d111a] px-4 py-3">
           <button
             type="button"
             onClick={() => {
@@ -364,25 +308,6 @@ export function PoolItemsModal({
           </button>
         </div>
 
-        {/* Purchase Confirmation Overlay */}
-        {pendingBuyCue && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-            <div className="animate-banner-pop w-full max-w-[330px] rounded-3xl border border-amber-400/40 bg-[#161e30] p-5 text-center shadow-2xl">
-              <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-black text-amber-300">
-                <Gem className="h-3.5 w-3.5 text-sky-400" />
-                <span>شراء عصا جديدة</span>
-              </div>
-
-              {POOL_CUE_SPRITE_URLS[pendingBuyCue.id] && (
-                <div className="mb-3 rounded-xl bg-[#0e131e] px-3 py-2.5">
-                  <img
-                    src={POOL_CUE_SPRITE_URLS[pendingBuyCue.id]}
-                    alt={pendingBuyCue.name}
-                    referrerPolicy="no-referrer"
-                    className="mx-auto h-11 w-full max-w-[240px] object-contain"
-                  />
-                </div>
-              )}
 
               <p className="mb-4 text-xs font-bold text-white/75">
                 السعر: <span className="text-sky-300">{pendingBuyCue.price ?? 70} جوهرة</span> ·
