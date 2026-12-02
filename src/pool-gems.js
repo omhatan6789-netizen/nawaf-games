@@ -14,9 +14,31 @@ export async function ensurePoolGemsSchema() {
       user_id TEXT PRIMARY KEY,
       gems BIGINT NOT NULL DEFAULT 0 CHECK (gems >= 0),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pool_gem_first_player (
+      slot SMALLINT PRIMARY KEY CHECK (slot = 1),
+      user_id TEXT NOT NULL,
+      claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
 }
+
+// The first non-owner Telegram account to open Pool receives permanent unlimited gems.
+// The singleton row is claimed atomically, so simultaneous first visits cannot both win.
+export async function isFirstPoolGemPlayer(userId) {
+  const client = db();
+  await client.query(
+    `INSERT INTO pool_gem_first_player (slot, user_id)
+     VALUES (1, $1)
+     ON CONFLICT (slot) DO NOTHING`,
+    [String(userId)]
+  );
+  const result = await client.query(
+    "SELECT user_id FROM pool_gem_first_player WHERE slot = 1"
+  );
+  return String(result.rows[0]?.user_id || "") === String(userId);
+}
+
 
 async function resolveTarget(ctx, token) {
   const reply = ctx.message?.reply_to_message?.from;
