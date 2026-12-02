@@ -295,7 +295,7 @@ const onlineConnectId=c4StartParam.startsWith('online_c4_')?c4StartParam.slice(1
 const onlineMiniGameId=c4StartParam.startsWith('online_mg_')?c4StartParam.slice(10):'';
 const onlineLobbyId=c4StartParam.startsWith('online_lobby_')?c4StartParam.slice(13):'';
 const onlineDartsId=c4StartParam.startsWith('online_darts_')?c4StartParam.slice(13):'';
-const onlineMode=!!(onlineConnectId||onlineMiniGameId);
+let onlineMode=!!(onlineConnectId||onlineMiniGameId);
 let c4GameIdFromUrl=onlineConnectId||new URLSearchParams(window.location.search).get('game_id');
 const miniGameChallengeIdFromStart=onlineMiniGameId||(c4StartParam.startsWith('mg_')?c4StartParam.slice(3):new URLSearchParams(window.location.search).get('mini_game_id'));
 let miniGame=null,miniGamePollTimer=null,miniGameChallengePollTimer=null,miniGameTimer=null,miniGameTick=null,miniGameBusy=false,miniGameInputLocked=true;
@@ -399,6 +399,14 @@ function renderOnlineLobby(state){
  leave.hidden=state.status!=='pending'||!state.is_joined;
  leave.onclick=()=>onlineLobbyRequest('leave').then(loadOnlineLobby).catch(showOnlineLobbyError);
  if(state.status==='playing'){
+  if(state.game_type==='connect'&&state.game_id){
+   if(onlineLobbyPoll)clearInterval(onlineLobbyPoll);
+   onlineLobbyPoll=null;
+   onlineMode=true;
+   c4GameIdFromUrl=state.game_id;
+   startConnect4();
+   return;
+  }
   if(state.game_type==='darts'&&state.game_id){location.replace('/darts/?game_id='+encodeURIComponent(state.game_id));return;}
   status.textContent='بدأت المباراة! افتحوا اللعبة من الزر أدناه.';
   const launch=document.createElement('button');launch.className='c4-start';launch.textContent='فتح اللعبة الآن 🎮';
