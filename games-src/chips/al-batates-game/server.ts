@@ -577,6 +577,22 @@ async function startServer() {
           return;
         }
 
+        // Inline rooms may start with a temporary placeholder identity if Telegram
+        // did not provide the creator ID. Adopt that existing slot instead of
+        // adding the same human as a second player.
+        const placeholder = room.players.find(
+          (p) => p.slot === 0 && p.clientId.startsWith('c_') && !p.ws
+        );
+        if (placeholder && room.phase === 'LOBBY') {
+          placeholder.clientId = clientId;
+          placeholder.name = name;
+          placeholder.ws = ws;
+          attachedRoomCode = code;
+          attachedClientId = clientId;
+          broadcastRoomState(room);
+          return;
+        }
+
         if (room.players.length >= 2) {
           safeSend(ws, { type: 'error', message: 'الغرفة ممتلئة بالفعل' });
           return;
@@ -715,16 +731,10 @@ async function startServer() {
       player.ws = null;
 
       if (room.phase === 'LOBBY') {
-        room.players = room.players.filter(
-          (p) => p.clientId !== attachedClientId
-        );
-        if (room.players.length === 0) {
-          clearRoomTimers(room);
-          rooms.delete(room.code);
-        } else {
-          room.players[0].slot = 0;
-          broadcastRoomState(room);
-        }
+        // A temporary disconnect must not erase the player slot. Keeping the
+        // clientId lets the same Telegram account reconnect to its original
+        // seat until the room is explicitly closed or the match ends.
+        broadcastRoomState(room);
         return;
       }
 
