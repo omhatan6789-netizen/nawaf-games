@@ -146,6 +146,7 @@ async function render(ctx, game) {
   });
 }
 function nextQuestion(game) {
+  game.turn = game.turn === "red" ? "blue" : "red";
   const available = bank.filter((_, i) => !game.used.has(i));
   if (!available.length) game.used.clear();
   const pool = bank.map((q, i) => ({ q, i })).filter(x => !game.used.has(x.i));
@@ -157,7 +158,6 @@ function nextQuestion(game) {
   game.board = makeBoard(game.answer, game.owned);
   game.selected = [];
   return Boolean(game.board);
-  game.turn = game.turn === "red" ? "blue" : "red";
 }
 async function finish(ctx, game, winner) {
   game.finished = true;
@@ -261,9 +261,13 @@ export async function handleLetterCellsCallback(ctx) {
     const word = game.selected.map(i => game.board[i]).join("");
     if (norm(word) !== game.answer.join("")) {
       game.selected = [];
-      nextQuestion(game);
+      const hasNext = nextQuestion(game);
       await ctx.answerCallbackQuery({ text: "إجابة غير صحيحة، انتقل الدور." });
-      await render(ctx, game);
+      if (!hasNext) {
+        const red = game.owned.filter(x => x === "red").length;
+        const blue = game.owned.filter(x => x === "blue").length;
+        await finish(ctx, game, red === blue ? null : red > blue ? "red" : "blue");
+      } else await render(ctx, game);
       return true;
     }
     for (const index of game.selected) game.owned[index] = game.turn;
