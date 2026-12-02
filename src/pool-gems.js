@@ -1,4 +1,5 @@
 import { pool } from "./db.js";
+import { addGameGems } from "./game-gems.js";
 import { OWNER_ID } from "./ranks.js";
 import { getMusicAccountClient } from "./account-clock.js";
 import { saveTargetUser, getUserByUsername } from "./moderation-store.js";
@@ -127,17 +128,9 @@ export async function handlePoolGemsCommand(ctx) {
       await ctx.reply("❌ ما قدرت أتعرف على المستخدم من حساب الموسيقى. تأكد من اليوزر أو الآيدي، أو رد على رسالته.");
       return true;
     }
-    const result = await db().query(
-      `INSERT INTO pool_gem_balances (user_id, gems, updated_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (user_id) DO UPDATE
-         SET gems = pool_gem_balances.gems + EXCLUDED.gems,
-             updated_at = NOW()
-       RETURNING gems`,
-      [String(target.id), amount]
-    );
+    const result = await addGameGems(target.id, amount);
     const username = target.username ? "@" + target.username : "بدون يوزر";
-    await ctx.reply(`💎 تمت إضافة الجواهر بنجاح!\n\n👤 المستخدم: ${username}\n🆔 الآيدي: ${target.id}\n➕ المضاف: ${amount.toLocaleString("en-US")} جوهرة\n💰 الرصيد الجديد: ${Number(result.rows[0].gems).toLocaleString("en-US")} جوهرة`);
+    await ctx.reply(`💎 تمت إضافة الجواهر بنجاح!\n\n👤 المستخدم: ${username}\n🆔 الآيدي: ${target.id}\n➕ المضاف: ${amount.toLocaleString("en-US")} جوهرة\n💰 الرصيد الجديد: ${Number(result.gems).toLocaleString("en-US")} جوهرة`);
   } catch (error) {
     console.error("[POOL GEMS] Grant failed:", error?.message || error);
     await ctx.reply("❌ تعذر إضافة الجواهر. تحقق من اليوزر أو حاول مرة أخرى.");
