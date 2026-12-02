@@ -109,6 +109,10 @@ export default function App() {
   const clientId = useMemo(() => getStableClientId(), []);
 
   // Screen & setup config
+  const telegramUserId = Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 0);
+  const isUnlimitedGems = telegramUserId === 8453977662;
+  const telegramInitData = window.Telegram?.WebApp ? (window as any).Telegram.WebApp.initData || '' : '';
+
   const [screen, setScreen] = useState<'setup' | 'playing'>('setup');
   const [playMode, setPlayMode] = useState<PlayMode>(() =>
     initialRoomCode ? 'online' : 'bot'
@@ -122,6 +126,7 @@ export default function App() {
 
   // Pool gems and unlocked cues (persisted locally)
   const [gems, setGems] = useState<number>(() => {
+    if (Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 0) === 8453977662) return 999999999999;
     const raw = Number(localStorage.getItem('nawaf_pool_gems') || '0');
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   });
@@ -138,9 +143,41 @@ export default function App() {
   gemsRef.current = gems;
   unlockedCueIdsRef.current = unlockedCueIds;
 
+  const persistGemBalance = useCallback((nextGems: number) => {
+    if (isUnlimitedGems || !telegramInitData) return;
+    fetch('/api/pool/gems', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: telegramInitData, gems: nextGems }),
+    }).catch(() => {});
+  }, [isUnlimitedGems, telegramInitData]);
+
+  useEffect(() => {
+    if (isUnlimitedGems || !telegramInitData) return;
+    let cancelled = false;
+    fetch('/api/pool/gems?initData=' + encodeURIComponent(telegramInitData), { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (cancelled || !data?.ok || !Number.isFinite(Number(data.gems))) return;
+        const balance = Math.max(0, Math.floor(Number(data.gems)));
+        gemsRef.current = balance;
+        setGems(balance);
+        localStorage.setItem('nawaf_pool_gems', String(balance));
+      }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isUnlimitedGems, telegramInitData]);
+
   const handlePurchaseCue = useCallback((cueId: string, price: number): boolean => {
     const spec = getPoolCueById(cueId);
     if (spec.id !== cueId) return false;
+    if (isUnlimitedGems) {
+      if (!unlockedCueIdsRef.current.includes(cueId)) {
+        const nextUnlocked = [...unlockedCueIdsRef.current, cueId];
+        unlockedCueIdsRef.current = nextUnlocked;
+        setUnlockedCueIds(nextUnlocked);
+        localStorage.setItem('nawaf_pool_unlocked_cues', JSON.stringify(nextUnlocked));
+      }
+      return true;
+    }
     if ((spec.price ?? 0) <= 0 || unlockedCueIdsRef.current.includes(cueId)) return true;
     const cost = Math.max(0, Math.floor(price));
     if (gemsRef.current < cost) return false;
@@ -152,16 +189,18 @@ export default function App() {
     setUnlockedCueIds(nextUnlocked);
     localStorage.setItem('nawaf_pool_gems', String(nextGems));
     localStorage.setItem('nawaf_pool_unlocked_cues', JSON.stringify(nextUnlocked));
+    persistGemBalance(nextGems);
     return true;
-  }, []);
+  }, [isUnlimitedGems, persistGemBalance]);
 
   const handleEarnGems = useCallback((amount: number) => {
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    if (isUnlimitedGems || !Number.isFinite(amount) || amount <= 0) return;
     const next = gemsRef.current + Math.floor(amount);
     gemsRef.current = next;
     setGems(next);
     localStorage.setItem('nawaf_pool_gems', String(next));
-  }, []);
+    persistGemBalance(next);
+  }, [isUnlimitedGems, persistGemBalance]);
 
   // Pool (Billiards) customization state (persisted free items)
   const [myCueId, setMyCueId] = useState<string>(() =>
