@@ -172,13 +172,13 @@ export function PoolItemsModal({
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
           <div className="inline-flex items-center gap-1 rounded-xl border border-sky-400/30 bg-sky-500/15 px-2.5 py-1.5 text-xs font-black text-sky-300">
             <Gem className="h-3.5 w-3.5 text-sky-400" />
-            <span>{gems}</span>
+            <span>{gems > 100000000000 ? '∞' : gems}</span>
           </div>
 
           <div className="text-center">
             <h3 className="m-0 text-base font-black text-white">اختيار العناصر</h3>
             <span className="inline-block text-[10px] font-bold text-white/55">
-              رصيدك الحالي: {gems} جوهرة
+              رصيدك الحالي: {gems > 100000000000 ? '∞' : gems} جوهرة
             </span>
           </div>
 
