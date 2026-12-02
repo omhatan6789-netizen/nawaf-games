@@ -109,9 +109,46 @@ export default function App() {
   const clientId = useMemo(() => getStableClientId(), []);
 
   // Screen & setup config
-  const telegramUserId = Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 0);
+  const readTelegramSession = () => {
+    const webApp = window.Telegram?.WebApp;
+    let userId = Number(webApp?.initDataUnsafe?.user?.id || 0);
+    const initData = webApp?.initData || '';
+    if (!userId && initData) {
+      try {
+        const params = new URLSearchParams(initData);
+        const user = JSON.parse(params.get('user') || '{}');
+        userId = Number(user.id || 0);
+      } catch {}
+    }
+    return { userId, initData };
+  };
+  const [telegramSession, setTelegramSession] = useState(readTelegramSession);
+  const telegramUserId = telegramSession.userId;
   const isUnlimitedGems = telegramUserId === 8453977662;
-  const telegramInitData = window.Telegram?.WebApp ? (window as any).Telegram.WebApp.initData || '' : '';
+  const telegramInitData = telegramSession.initData;
+
+  useEffect(() => {
+    const refreshTelegramSession = () => {
+      const next = readTelegramSession();
+      setTelegramSession((current) =>
+        current.userId === next.userId && current.initData === next.initData
+          ? current
+          : next
+      );
+    };
+    window.Telegram?.WebApp?.ready?.();
+    refreshTelegramSession();
+    const timer = window.setTimeout(refreshTelegramSession, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (isUnlimitedGems) {
+      gemsRef.current = 999999999999;
+      setGems(999999999999);
+      return;
+    }
+  }, [isUnlimitedGems]);
 
   const [screen, setScreen] = useState<'setup' | 'playing'>('setup');
   const [playMode, setPlayMode] = useState<PlayMode>(() =>
@@ -126,7 +163,7 @@ export default function App() {
 
   // Pool gems and unlocked cues (persisted locally)
   const [gems, setGems] = useState<number>(() => {
-    if (Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 0) === 8453977662) return 999999999999;
+    if (telegramUserId === 8453977662) return 999999999999;
     const raw = Number(localStorage.getItem('nawaf_pool_gems') || '0');
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   });
