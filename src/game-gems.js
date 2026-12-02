@@ -106,3 +106,23 @@ export async function addGameGems(userId, amount) {
   }
   return changeGameGems(userId, value);
 }
+
+/**
+ * Import the legacy per-device balance from the original Pool ZIP.
+ * This is insert-only: a server balance already granted/earned is never overwritten.
+ */
+export async function initializeGameGems(userId, legacyGems = 0) {
+  const initial = Number(legacyGems);
+  if (!Number.isSafeInteger(initial) || initial < 0 || initial > 1000000000000) {
+    throw new Error("Invalid legacy gem balance");
+  }
+  const result = await db().query(
+    `INSERT INTO game_gems (user_id, gems, updated_at)
+     VALUES ($1::text, $2::bigint, NOW())
+     ON CONFLICT (user_id) DO NOTHING
+     RETURNING gems`,
+    [String(userId), initial]
+  );
+  if (result.rowCount) return Number(result.rows[0].gems);
+  return getGameGems(userId);
+}
