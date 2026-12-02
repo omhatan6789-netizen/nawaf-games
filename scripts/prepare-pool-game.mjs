@@ -18,15 +18,6 @@ fs.mkdirSync(dest, { recursive: true });
 for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
   fs.cpSync(path.join(source, entry.name), path.join(dest, entry.name), { recursive: true });
 }
-// The legacy ZIP is the original source of the pool game and overwrites dest.
-// Re-apply the maintained free-cue shop after extraction so lock/purchase UI cannot return.
-const cueModalOverride = path.join(root, 'scripts', 'pool-overrides', 'PoolItemsModal.tsx');
-const cueModalDestination = path.join(dest, 'src', 'components', 'PoolItemsModal.tsx');
-if (!fs.existsSync(cueModalOverride) || !fs.existsSync(cueModalDestination)) {
-  throw new Error('Missing permanent free-cue shop override');
-}
-fs.copyFileSync(cueModalOverride, cueModalDestination);
-
 const viteFile = path.join(dest, 'vite.config.ts');
 if (fs.existsSync(viteFile)) {
   let vite = fs.readFileSync(viteFile, 'utf8');
