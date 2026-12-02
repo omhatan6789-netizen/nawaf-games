@@ -271,14 +271,9 @@ export default function App() {
     return true;
   }, [persistGemDelta]);
 
-  const handleEarnGems = useCallback((amount: number) => {
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    const next = gemsRef.current + Math.floor(amount);
-    gemsRef.current = next;
-    setGems(next);
-    localStorage.setItem('nawaf_pool_gems', String(next));
-    void persistGemDelta(Math.floor(amount));
-  }, [persistGemDelta]);
+  const handleEarnGems = useCallback((_amount: number) => {
+    // Gem rewards were removed; billiards matches no longer grant currency.
+  }, []);
 
   // Pool (Billiards) customization state (persisted free items)
   const [myCueId, setMyCueId] = useState<string>(() =>
