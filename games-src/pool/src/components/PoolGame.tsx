@@ -3364,6 +3364,12 @@ export function PoolGame({
             <p className="mb-3 text-sm font-bold text-white/80">
               {activeWinReason || 'اكتملت المباراة بنجاح'}
             </p>
+            {matchReward !== null && matchReward > 0 && (
+              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3.5 py-1 text-xs font-black text-emerald-300">
+                <Gem className="h-3.5 w-3.5 text-sky-400" />
+                <span>ربحت +{matchReward} جوهرة! (رصيدك: {gems})</span>
+              </div>
+            )}
             {isFfaOnline && onlineRoom && (
               <div className="mb-4 space-y-1.5 text-xs font-bold">
                 {[...onlineRoom.players]
