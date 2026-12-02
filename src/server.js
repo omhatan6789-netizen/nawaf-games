@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import httpProxy from "http-proxy";
 import { createBot } from "./bot.js";
 import { ensurePoolGemsSchema, isFirstPoolGemPlayer } from "./pool-gems.js";
+import { ensureGameGemsSchema, getGameGems, changeGameGems } from "./game-gems.js";
 import { startAccountClock } from "./account-clock.js";
 import { startAutoPrivateReply } from "./auto-private-reply.js";
 import { startMusicAccountReplies } from "./music-account-replies.js";
@@ -51,7 +52,7 @@ ensureImageQuizSchema().catch(error => console.error("Image quiz schema initiali
 ensureDemonNawafSchema().catch(error => console.error("Demon Nawaf schema initialization failed:", error));
 ensureConnect4Schema().catch(error => console.error("Connect Four schema initialization failed:", error));
 if (pool) {
-  await Promise.all([ensureCasualGamesSchema(pool), ensureNumberSortSchema(pool), ensureDartsSchema(pool), ensurePoolGemsSchema()]).catch(error => console.error("Mini-game schema initialization failed:", error));
+  await Promise.all([ensureCasualGamesSchema(pool), ensureNumberSortSchema(pool), ensureDartsSchema(pool), ensurePoolGemsSchema()]).then(() => ensureGameGemsSchema()).catch(error => console.error("Mini-game schema initialization failed:", error));
 }
 
 const app = express();
@@ -94,56 +95,48 @@ function verifyTelegramWebAppInitData(initData) {
   }
 }
 
-app.get("/api/pool/gems", async (req, res) => {
+async function getSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.query.initData || ""));
-    if (!user) {
-      console.warn("[POOL GEMS] Balance request has no valid Telegram session.");
-      return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
-    }
+    if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
     const isFirstPlayer = await isFirstPoolGemPlayer(user.id);
-    console.log("[POOL GEMS] Unlimited access:", { userId: user.id, isFirstPlayer });
-    if (isFirstPlayer) return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
-    const result = await pool.query("SELECT gems FROM pool_gem_balances WHERE user_id=$1", [String(user.id)]);
-    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0), unlimited: false });
+    if (isFirstPlayer) {
+      return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
+    }
+    const gems = await getGameGems(user.id);
+    return res.set("Cache-Control", "no-store").json({ ok: true, gems, unlimited: false });
   } catch (error) {
-    console.error("[POOL GEMS] Balance read failed:", error?.message || error);
-    res.status(503).json({ ok: false, error: "Could not read gem balance" });
+    console.error("[GAME GEMS] Balance read failed:", error?.message || error);
+    return res.status(503).json({ ok: false, error: "Could not read gem balance" });
   }
-});
+}
 
-app.post("/api/pool/gems", async (req, res) => {
+async function changeSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
     const isFirstPlayer = await isFirstPoolGemPlayer(user.id);
-    if (isFirstPlayer) return res.set("Cache-Control", "no-store").json({ ok: true, unlimited: true, gems: 999999999999 });
-    // Apply an atomic change rather than overwriting the balance cached by the
-    // client. This prevents a delayed game reward/save from erasing gems that
-    // were just granted by the owner through the bot.
+    if (isFirstPlayer) {
+      return res.set("Cache-Control", "no-store").json({ ok: true, unlimited: true, gems: 999999999999 });
+    }
     const delta = Number(req.body?.delta);
     if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000000000) {
       return res.status(400).json({ ok: false, error: "Invalid gem delta" });
     }
-    const result = await pool.query(
-      `INSERT INTO pool_gem_balances (user_id, gems, updated_at)
-       SELECT $1, $2, NOW()
-       WHERE $2 >= 0
-       ON CONFLICT (user_id) DO UPDATE
-         SET gems = pool_gem_balances.gems + $2, updated_at = NOW()
-       WHERE pool_gem_balances.gems + $2 >= 0
-       RETURNING gems`,
-      [String(user.id), delta]
-    );
-    if (!result.rowCount) {
-      return res.status(409).json({ ok: false, error: "Insufficient gems" });
-    }
-    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0].gems) });
+    const result = await changeGameGems(user.id, delta);
+    if (!result.ok) return res.status(409).json({ ok: false, error: "Insufficient gems" });
+    return res.set("Cache-Control", "no-store").json({ ok: true, gems: result.gems, unlimited: false });
   } catch (error) {
-    console.error("[POOL GEMS] Balance write failed:", error?.message || error);
-    res.status(503).json({ ok: false, error: "Could not save gem balance" });
+    console.error("[GAME GEMS] Balance write failed:", error?.message || error);
+    return res.status(503).json({ ok: false, error: "Could not save gem balance" });
   }
-});
+}
+
+// Shared economy endpoints. Keep the pool paths as backward-compatible aliases.
+app.get("/api/game/gems", getSharedGems);
+app.post("/api/game/gems", changeSharedGems);
+app.get("/api/pool/gems", getSharedGems);
+app.post("/api/pool/gems", changeSharedGems);
 
 
 if (pool) {
