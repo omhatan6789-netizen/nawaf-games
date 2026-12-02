@@ -18,6 +18,15 @@ fs.mkdirSync(dest, { recursive: true });
 for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
   fs.cpSync(path.join(source, entry.name), path.join(dest, entry.name), { recursive: true });
 }
+// The ZIP is an import source, not the authority for files maintained in Git.
+ // Reapply the repository's canonical billiards files after every extraction so
+ // old copies inside the archive cannot silently overwrite economy fixes.
+const overrideRoot = path.join(root, 'scripts', 'pool-overrides');
+if (fs.existsSync(overrideRoot)) {
+  for (const entry of fs.readdirSync(overrideRoot, { withFileTypes: true })) {
+    fs.cpSync(path.join(overrideRoot, entry.name), path.join(dest, entry.name), { recursive: true });
+  }
+}
 const viteFile = path.join(dest, 'vite.config.ts');
 if (fs.existsSync(viteFile)) {
   let vite = fs.readFileSync(viteFile, 'utf8');
