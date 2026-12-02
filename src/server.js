@@ -123,6 +123,14 @@ async function changeSharedGems(req, res) {
     if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000000000) {
       return res.status(400).json({ ok: false, error: "Invalid gem delta" });
     }
+    // Positive gem rewards are reserved for billiards wins only.
+    if (delta > 0) {
+      const mode = String(req.body?.mode || "");
+      const expectedReward = mode === "bot" ? 20 : mode === "online" ? 25 : 0;
+      if (req.body?.game !== "pool" || delta !== expectedReward) {
+        return res.status(403).json({ ok: false, error: "Gem rewards are only available for billiards wins" });
+      }
+    }
     const result = await changeGameGems(user.id, delta);
     if (!result.ok) return res.status(409).json({ ok: false, error: "Insufficient gems" });
     return res.set("Cache-Control", "no-store").json({ ok: true, gems: result.gems, unlimited: false });
