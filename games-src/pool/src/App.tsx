@@ -124,7 +124,8 @@ export default function App() {
   };
   const [telegramSession, setTelegramSession] = useState(readTelegramSession);
   const telegramUserId = telegramSession.userId;
-  const isUnlimitedGems = telegramUserId === 8453977662;
+  const [serverUnlimitedGems, setServerUnlimitedGems] = useState(false);
+  const isUnlimitedGems = telegramUserId === 8453977662 || serverUnlimitedGems;
   const telegramInitData = telegramSession.initData;
 
   useEffect(() => {
@@ -195,7 +196,14 @@ export default function App() {
         body: JSON.stringify({ initData: telegramInitData, delta }),
       });
       const data = response.ok ? await response.json() : null;
-      if (!data?.ok || !Number.isFinite(Number(data.gems))) return null;
+      if (!data?.ok) return null;
+      if (data.unlimited) {
+        setServerUnlimitedGems(true);
+        gemsRef.current = 999999999999;
+        setGems(999999999999);
+        return 999999999999;
+      }
+      if (!Number.isFinite(Number(data.gems))) return null;
       const balance = Math.max(0, Math.floor(Number(data.gems)));
       gemsRef.current = balance;
       setGems(balance);
@@ -219,7 +227,15 @@ export default function App() {
         );
         const data = response.ok ? await response.json() : null;
         if (cancelled) return;
+        if (data?.ok && data.unlimited) {
+          setServerUnlimitedGems(true);
+          gemsRef.current = 999999999999;
+          setGems(999999999999);
+          localStorage.setItem('nawaf_pool_gems', '999999999999');
+          return;
+        }
         if (data?.ok && Number.isFinite(Number(data.gems))) {
+          setServerUnlimitedGems(false);
           const balance = Math.max(0, Math.floor(Number(data.gems)));
           gemsRef.current = balance;
           setGems(balance);
@@ -231,8 +247,18 @@ export default function App() {
         if (!cancelled && attempts < 5) window.setTimeout(loadBalance, 500);
       }
     };
+    const refreshBalance = () => {
+      attempts = 0;
+      void loadBalance();
+    };
     loadBalance();
-    return () => { cancelled = true; };
+    window.addEventListener('focus', refreshBalance);
+    document.addEventListener('visibilitychange', refreshBalance);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refreshBalance);
+      document.removeEventListener('visibilitychange', refreshBalance);
+    };
   }, [telegramInitData]);
 
   const handlePurchaseCue = useCallback((cueId: string, price: number): boolean => {
