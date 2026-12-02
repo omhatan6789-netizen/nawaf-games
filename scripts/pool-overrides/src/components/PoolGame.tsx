@@ -2414,15 +2414,17 @@ export function PoolGame({
         backgroundColor: '#1a0709',
       }}
     >
-      <div
-        dir="rtl"
-        className="pointer-events-none absolute right-2 top-2 z-40 inline-flex items-center gap-1.5 rounded-full border border-sky-300/35 bg-[#101a2b]/90 px-2.5 py-1 text-[11px] font-black text-white shadow-lg backdrop-blur-sm"
-        aria-label={gems >= 999999999999 ? "رصيد الجواهر لا نهائي" : `رصيد الجواهر: ${gems.toLocaleString("en-US")}`}
-      >
-        <Gem className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-        <span>{gems >= 999999999999 ? "∞" : gems.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })}</span>
-      </div>
       <main className="relative z-10 flex h-full min-h-0 w-full max-w-[490px] flex-1 flex-col justify-between gap-1">
+        <div className="flex w-full shrink-0 justify-end px-1 pt-0.5">
+          <div
+            dir="rtl"
+            className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-sky-300/50 bg-[#101a2b] px-3 py-1 text-xs font-black text-white shadow-lg"
+            aria-label={gems >= 999999999999 ? "رصيد الجواهر لا نهائي" : `رصيد الجواهر: ${gems.toLocaleString("en-US")}`}
+          >
+            <Gem className="h-4 w-4 shrink-0 text-sky-300" />
+            <span>{gems >= 999999999999 ? "∞" : gems.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })}</span>
+          </div>
+        </div>
         {/* TOP HUD BAR: P1 + 7 Slots | Center Balls | P2 + 7 Slots */}
         <header dir="ltr" className="relative z-30 flex w-full items-start justify-between gap-1 pt-0.5">
           {/* Left Menu Button (•••) */}
