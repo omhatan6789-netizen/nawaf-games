@@ -130,10 +130,11 @@ export async function handleInlineGamesQuery(ctx) {
       try {
       const [title, description] = GAME_INFO[gameType];
       const inviteTitle = title.replace(/\s*🃏\s*$/, "");
-      const room = await createLobby(gameType, ctx.from);
+      const inlineUser = ctx.inlineQuery.from || ctx.from;
+      const room = await createLobby(gameType, inlineUser);
       const roomUrl = `https://t.me/${username}?startapp=${room.startapp}`;
       const messageText = gameType === "word"
-        ? `🔤 تحدي جماعي — ${title}\n\nبدأ ${playerName(ctx.from)} تحديًا في خمن الكلمة. افتحوا اللعبة من الزر بالأسفل وابدؤوا التحدي!`
+        ? `🔤 تحدي جماعي — ${title}\n\nبدأ ${playerName(inlineUser)} تحديًا في خمن الكلمة. افتحوا اللعبة من الزر بالأسفل وابدؤوا التحدي!`
       : `🎮 @${username} — ${inviteTitle}\n\nاضغطوا الزر بالأسفل لفتح اللعبة والانضمام إلى التحدي داخل الميني آب.`;
 
       const image = await pool.query(
