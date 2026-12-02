@@ -123,7 +123,6 @@ export default function App() {
     return { userId, initData };
   };
   const [telegramSession, setTelegramSession] = useState(readTelegramSession);
-  const isUnlimitedGems = false;
   const telegramInitData = telegramSession.initData;
 
   useEffect(() => {
@@ -162,6 +161,11 @@ export default function App() {
   // Pool gems and unlocked cues (persisted locally)
   const [gems, setGems] = useState<number>(() => {
     const raw = Number(localStorage.getItem('nawaf_pool_gems') || '0');
+    // 999999999999 was the removed first-player unlimited-gems sentinel.
+    if (raw === 999999999999) {
+      localStorage.setItem('nawaf_pool_gems', '0');
+      return 0;
+    }
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   });
   const [unlockedCueIds, setUnlockedCueIds] = useState<string[]>(() => {
@@ -177,7 +181,7 @@ export default function App() {
   gemsRef.current = gems;
   unlockedCueIdsRef.current = unlockedCueIds;
   const persistGemDelta = useCallback(async (delta: number) => {
-    if (isUnlimitedGems || !telegramInitData || !Number.isSafeInteger(delta) || delta === 0) return null;
+    if (!telegramInitData || !Number.isSafeInteger(delta) || delta === 0) return null;
     try {
       const response = await fetch('/api/game/gems', {
         method: 'POST',
@@ -195,7 +199,7 @@ export default function App() {
     } catch {
       return null;
     }
-  }, [isUnlimitedGems, telegramInitData, playMode]);
+  }, [telegramInitData, playMode]);
 
   useEffect(() => {
     if (!telegramInitData) return;
@@ -239,15 +243,6 @@ export default function App() {
   const handlePurchaseCue = useCallback((cueId: string, price: number): boolean => {
     const spec = getPoolCueById(cueId);
     if (spec.id !== cueId) return false;
-    if (isUnlimitedGems) {
-      if (!unlockedCueIdsRef.current.includes(cueId)) {
-        const nextUnlocked = [...unlockedCueIdsRef.current, cueId];
-        unlockedCueIdsRef.current = nextUnlocked;
-        setUnlockedCueIds(nextUnlocked);
-        localStorage.setItem('nawaf_pool_unlocked_cues', JSON.stringify(nextUnlocked));
-      }
-      return true;
-    }
     if ((spec.price ?? 0) <= 0 || unlockedCueIdsRef.current.includes(cueId)) return true;
     const cost = Math.max(0, Math.floor(price));
     if (gemsRef.current < cost) return false;
@@ -261,16 +256,16 @@ export default function App() {
     localStorage.setItem('nawaf_pool_unlocked_cues', JSON.stringify(nextUnlocked));
     void persistGemDelta(-cost);
     return true;
-  }, [isUnlimitedGems, persistGemDelta]);
+  }, [persistGemDelta]);
 
   const handleEarnGems = useCallback((amount: number) => {
-    if (isUnlimitedGems || !Number.isFinite(amount) || amount <= 0) return;
+    if (!Number.isFinite(amount) || amount <= 0) return;
     const next = gemsRef.current + Math.floor(amount);
     gemsRef.current = next;
     setGems(next);
     localStorage.setItem('nawaf_pool_gems', String(next));
     void persistGemDelta(Math.floor(amount));
-  }, [isUnlimitedGems, persistGemDelta]);
+  }, [persistGemDelta]);
 
   // Pool (Billiards) customization state (persisted free items)
   const [myCueId, setMyCueId] = useState<string>(() =>
