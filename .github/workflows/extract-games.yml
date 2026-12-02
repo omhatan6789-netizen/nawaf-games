@@ -28,6 +28,7 @@ jobs:
           unzip -oq "imports/gravity-game-project(1).zip" -d games-src/gravity
           unzip -oq "imports/nawaf-darts-project.zip" -d games-src/darts-source
           unzip -oq "imports/al-batates-game.zip" -d games-src/chips
+          unzip -oq "imports/nawaf-games-pool-gems-merged.zip" -d .
 
       - name: Commit extracted source
         run: |
@@ -39,5 +40,5 @@ jobs:
             echo "No extracted source changes."
             exit 0
           fi
-          git commit -m "Extract game project sources"
+          git commit -m "Integrate pool cues and gems update"
           git push
