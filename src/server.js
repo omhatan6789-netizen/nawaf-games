@@ -29,6 +29,7 @@ import { ensureImageQuizSchema } from "./image-quiz-schema.js";
 import { ensureDemonNawafSchema } from "./games/demon-nawaf.js";
 import { ensureConnect4Schema } from "./connect4-schema.js";
 import { pool } from "./db.js";
+import { OWNER_ID } from "./ranks.js";
 import { registerMiniGameRoutes } from "./mini-games-api.js";
 import { registerWordGameRoutes } from "./word-game-api.js";
 import { registerOnlineLobbyRoutes } from "./online-lobbies-api.js";
@@ -99,6 +100,9 @@ async function getSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.query.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
+    if (Number(user.id) === OWNER_ID) {
+      return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
+    }
     const gems = await getGameGems(user.id);
     return res.set("Cache-Control", "no-store").json({ ok: true, gems, unlimited: false });
   } catch (error) {
@@ -114,6 +118,10 @@ async function changeSharedGems(req, res) {
     const delta = Number(req.body?.delta);
     if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000000000) {
       return res.status(400).json({ ok: false, error: "Invalid gem delta" });
+    }
+    // The owner has an unlimited billiards balance; never debit or mutate the stored balance.
+    if (Number(user.id) === OWNER_ID) {
+      return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
     }
     // Positive gem rewards are reserved for billiards wins only.
     if (delta > 0) {
@@ -136,6 +144,9 @@ async function initializeSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
+    if (Number(user.id) === OWNER_ID) {
+      return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
+    }
     const legacyGems = Number(req.body?.legacyGems ?? 0);
     if (!Number.isSafeInteger(legacyGems) || legacyGems < 0 || legacyGems > 1000000000000) {
       return res.status(400).json({ ok: false, error: "Invalid legacy gem balance" });
