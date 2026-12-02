@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { lockBigGame, unlockBigGame } from "./big-game-lock.js";
 
 export const activeLetterCells = new Map();
-const alphabet = [..."ابتثجحخدذرزسشصضطظعغفقكلمنهوي"];
+const alphabet = [..."أبتثجحخدذرزسشصضطظعغفقكلمنهوي"];
 const bank = [
   ["ما الشيء الذي نراه في السماء نهارًا ويمنحنا الضوء؟", "الشمس"],
   ["ما عاصمة المملكة العربية السعودية؟", "الرياض"],
@@ -21,7 +21,7 @@ const bank = [
   ["ما الشيء الذي نفتح به الباب؟", "مفتاح"],
   ["ما أكبر محيط على الأرض؟", "الهادي"],
   ["ما العضو الذي يضخ الدم؟", "قلب"],
-  ["ما عاصمة مصر؟", "القاهرة"],
+  ["ما المدينة التي توجد فيها الكعبة؟", "مكة"],
   ["ما المعدن الثمين الأصفر؟", "ذهب"],
   ["ما اسم صوت القط؟", "مواء"],
   ["ما الشيء الذي نقرأه وفيه صفحات؟", "كتاب"],
@@ -35,7 +35,7 @@ const teams = {
   blue: { label: "الفريق الأزرق", icon: "🔵", mark: "🟦" },
 };
 const norm = value => String(value || "").normalize("NFKC")
-  .replace(/[إآأءؤئ]/g, "أ").replace(/ة/g, "ه").replace(/ى/g, "ي")
+  .replace(/[اإآأءؤئ]/g, "أ").replace(/ة/g, "ه").replace(/ى/g, "ي")
   .replace(/[\u064B-\u065F\u0670\sـ]/g, "");
 const nameOf = user => String([user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "لاعب").slice(0, 32);
 const shuffle = values => {
@@ -244,7 +244,6 @@ export async function handleLetterCellsCallback(ctx) {
     const word = game.selected.map(i => game.board[i]).join("");
     if (norm(word) !== game.answer.join("")) {
       game.selected = [];
-      game.turn = game.turn === "red" ? "blue" : "red";
       nextQuestion(game);
       await ctx.answerCallbackQuery({ text: "إجابة غير صحيحة، انتقل الدور." });
       await render(ctx, game);
