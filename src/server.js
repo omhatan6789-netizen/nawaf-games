@@ -6,7 +6,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import httpProxy from "http-proxy";
 import { createBot } from "./bot.js";
-import { ensurePoolGemsSchema } from "./pool-gems.js";
+import { ensurePoolGemsSchema, isFirstPoolGemPlayer } from "./pool-gems.js";
+import { OWNER_ID } from "./ranks.js";
 import { startAccountClock } from "./account-clock.js";
 import { startAutoPrivateReply } from "./auto-private-reply.js";
 import { startMusicAccountReplies } from "./music-account-replies.js";
@@ -101,9 +102,10 @@ app.get("/api/pool/gems", async (req, res) => {
       console.warn("[POOL GEMS] Balance request has no valid Telegram session.");
       return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
     }
-    const isOwner = Number(user.id) === 8453977662;
-    console.log("[POOL GEMS] Owner session recognized:", isOwner);
-    if (isOwner) return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
+    const isOwner = Number(user.id) === OWNER_ID;
+    const isFirstPlayer = !isOwner && await isFirstPoolGemPlayer(user.id);
+    console.log("[POOL GEMS] Unlimited access:", { isOwner, isFirstPlayer });
+    if (isOwner || isFirstPlayer) return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
     const result = await pool.query("SELECT gems FROM pool_gem_balances WHERE user_id=$1", [String(user.id)]);
     res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0), unlimited: false });
   } catch (error) {
@@ -116,7 +118,9 @@ app.post("/api/pool/gems", async (req, res) => {
   try {
     const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
-    if (Number(user.id) === 8453977662) return res.json({ ok: true, unlimited: true });
+    const isOwner = Number(user.id) === OWNER_ID;
+    const isFirstPlayer = !isOwner && await isFirstPoolGemPlayer(user.id);
+    if (isOwner || isFirstPlayer) return res.set("Cache-Control", "no-store").json({ ok: true, unlimited: true, gems: 999999999999 });
     // Apply an atomic change rather than overwriting the balance cached by the
     // client. This prevents a delayed game reward/save from erasing gems that
     // were just granted by the owner through the bot.
