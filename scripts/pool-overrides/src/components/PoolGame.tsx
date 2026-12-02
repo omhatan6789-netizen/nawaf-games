@@ -684,7 +684,7 @@ export function PoolGame({
     return () => onRegisterStream(null);
   }, [playMode, onRegisterStream]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (playMode !== 'online' || !onlineRoom) return;
 
     if (typeof onlineRoom.serverNow === 'number') {
