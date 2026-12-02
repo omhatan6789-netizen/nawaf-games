@@ -46,20 +46,31 @@ const shuffle = values => {
   }
   return result;
 };
-function makeBoard(answer) {
+function findFreePath(owned, length) {
+  for (const start of shuffle(Array.from({ length: 36 }, (_, i) => i)).filter(i => !owned[i])) {
+    const path = [start], used = new Set(path);
+    const walk = current => {
+      if (path.length === length) return true;
+      const row = Math.floor(current / 6), col = current % 6;
+      const neighbors = shuffle([row > 0 ? current - 6 : -1, row < 5 ? current + 6 : -1, col > 0 ? current - 1 : -1, col < 5 ? current + 1 : -1].filter(i => i >= 0 && !owned[i] && !used.has(i)));
+      for (const next of neighbors) {
+        used.add(next); path.push(next);
+        if (walk(next)) return true;
+        path.pop(); used.delete(next);
+      }
+      return false;
+    };
+    if (walk(start)) return path;
+  }
+  return null;
+}
+function makeBoard(answer, owned) {
   const letters = [...alphabet];
   while (letters.length < 36) letters.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
   const board = shuffle(letters);
-  const horizontal = Math.random() < 0.5;
-  const length = answer.length;
-  const row = horizontal ? Math.floor(Math.random() * 6) : Math.floor(Math.random() * (7 - length));
-  const col = horizontal ? Math.floor(Math.random() * (7 - length)) : Math.floor(Math.random() * 6);
-  const path = [];
-  for (let i = 0; i < length; i++) {
-    const index = horizontal ? row * 6 + col + i : (row + i) * 6 + col;
-    board[index] = answer[i];
-    path.push(index);
-  }
+  const path = findFreePath(owned, answer.length);
+  if (!path) return null;
+  path.forEach((index, i) => { board[index] = answer[i]; });
   const present = new Set(board);
   const missing = alphabet.filter(letter => !present.has(letter));
   const pathSet = new Set(path);
@@ -142,9 +153,10 @@ function nextQuestion(game) {
   game.used.add(chosen.i);
   game.question = chosen.q[0];
   game.answer = [...norm(chosen.q[1])];
-  game.board = makeBoard(game.answer);
-  game.owned = Array(36).fill(null);
+  if (!game.owned.length) game.owned = Array(36).fill(null);
+  game.board = makeBoard(game.answer, game.owned);
   game.selected = [];
+  return Boolean(game.board);
   game.turn = game.turn === "red" ? "blue" : "red";
 }
 async function finish(ctx, game, winner) {
@@ -182,7 +194,12 @@ export async function handleLetterCellsMessage(ctx) {
       await ctx.reply("لازم ينضم لاعب واحد على الأقل لكل فريق قبل البدء."); return true;
     }
     game.started = true;
-    nextQuestion(game);
+    if (!nextQuestion(game)) {
+      const red = game.owned.filter(x => x === "red").length;
+      const blue = game.owned.filter(x => x === "blue").length;
+      await finish(ctx, game, red === blue ? null : red > blue ? "red" : "blue");
+      return true;
+    }
     await render(ctx, game);
     return true;
   }
@@ -191,7 +208,7 @@ export async function handleLetterCellsMessage(ctx) {
     await ctx.reply("تم إنهاء لعبة خلية الحروف.");
     return true;
   }
-  return game.started;
+  return false;
 }
 export async function handleLetterCellsCallback(ctx) {
   const data = ctx.callbackQuery?.data || "";
@@ -258,7 +275,12 @@ export async function handleLetterCellsCallback(ctx) {
       return true;
     }
     await ctx.answerCallbackQuery({ text: "إجابة صحيحة! تم احتساب الخلايا." });
-    nextQuestion(game);
+    if (!nextQuestion(game)) {
+      const red = game.owned.filter(x => x === "red").length;
+      const blue = game.owned.filter(x => x === "blue").length;
+      await finish(ctx, game, red === blue ? null : red > blue ? "red" : "blue");
+      return true;
+    }
     await render(ctx, game);
     return true;
   }
