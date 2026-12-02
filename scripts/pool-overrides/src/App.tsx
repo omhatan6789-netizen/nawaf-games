@@ -691,7 +691,6 @@ export default function App() {
       onRegisterStream={registerOnlineStreamHandler}
       onExitToSetup={() => setScreen('setup')}
       onLeaveOnlineRoom={handleLeaveOnlineRoom}
-      onCloseMiniApp={() => window.Telegram?.WebApp?.close?.()}
     />
   );
 }
