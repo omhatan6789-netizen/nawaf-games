@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import httpProxy from "http-proxy";
 import { createBot } from "./bot.js";
 import { ensurePoolGemsSchema } from "./pool-gems.js";
-import { ensureGameGemsSchema, getGameGems, changeGameGems } from "./game-gems.js";
+import { ensureGameGemsSchema, getGameGems, changeGameGems, initializeGameGems } from "./game-gems.js";
 import { startAccountClock } from "./account-clock.js";
 import { startAutoPrivateReply } from "./auto-private-reply.js";
 import { startMusicAccountReplies } from "./music-account-replies.js";
@@ -132,9 +132,26 @@ async function changeSharedGems(req, res) {
   }
 }
 
+async function initializeSharedGems(req, res) {
+  try {
+    const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
+    if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
+    const legacyGems = Number(req.body?.legacyGems ?? 0);
+    if (!Number.isSafeInteger(legacyGems) || legacyGems < 0 || legacyGems > 1000000000000) {
+      return res.status(400).json({ ok: false, error: "Invalid legacy gem balance" });
+    }
+    const gems = await initializeGameGems(user.id, legacyGems);
+    return res.set("Cache-Control", "no-store").json({ ok: true, gems });
+  } catch (error) {
+    console.error("[GAME GEMS] Legacy balance initialization failed:", error?.message || error);
+    return res.status(503).json({ ok: false, error: "Could not initialize gem balance" });
+  }
+}
+
 // Shared economy endpoints. Keep the pool paths as backward-compatible aliases.
 app.get("/api/game/gems", getSharedGems);
 app.post("/api/game/gems", changeSharedGems);
+app.post("/api/game/gems/initialize", initializeSharedGems);
 app.get("/api/pool/gems", getSharedGems);
 app.post("/api/pool/gems", changeSharedGems);
 
