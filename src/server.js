@@ -112,17 +112,29 @@ app.post("/api/pool/gems", async (req, res) => {
     const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
     if (Number(user.id) === 8453977662) return res.json({ ok: true, unlimited: true });
-    const gems = Number(req.body?.gems);
-    if (!Number.isSafeInteger(gems) || gems < 0 || gems > 1000000000000) {
-      return res.status(400).json({ ok: false, error: "Invalid gem balance" });
+    // Apply an atomic change rather than overwriting the balance cached by the
+    // client. This prevents a delayed game reward/save from erasing gems that
+    // were just granted by the owner through the bot.
+    const delta = Number(req.body?.delta);
+    if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000000000) {
+      return res.status(400).json({ ok: false, error: "Invalid gem delta" });
     }
-    await pool.query(
+    const result = await pool.query(
       `INSERT INTO pool_gem_balances (user_id, gems, updated_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (user_id) DO UPDATE SET gems=EXCLUDED.gems, updated_at=NOW()`,
-      [String(user.id), gems]
+       VALUES ($1, GREATEST(0, $2), NOW())
+       ON CONFLICT (user_id) DO UPDATE
+         SET gems = CASE
+           WHEN $2 < 0 AND pool_gem_balances.gems < ABS($2) THEN pool_gem_balances.gems
+           ELSE pool_gem_balances.gems + $2
+         END,
+         updated_at = NOW()
+       RETURNING gems`,
+      [String(user.id), delta]
     );
-    res.set("Cache-Control", "no-store").json({ ok: true, gems });
+    if (delta < 0 && Number(result.rows[0]?.gems || 0) < 0) {
+      return res.status(409).json({ ok: false, error: "Insufficient gems" });
+    }
+    res.set("Cache-Control", "no-store").json({ ok: true, gems: Number(result.rows[0]?.gems || 0) });
   } catch (error) {
     console.error("[POOL GEMS] Balance write failed:", error?.message || error);
     res.status(503).json({ ok: false, error: "Could not save gem balance" });
