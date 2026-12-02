@@ -51,7 +51,7 @@ ensureImageQuizSchema().catch(error => console.error("Image quiz schema initiali
 ensureDemonNawafSchema().catch(error => console.error("Demon Nawaf schema initialization failed:", error));
 ensureConnect4Schema().catch(error => console.error("Connect Four schema initialization failed:", error));
 if (pool) {
-  await Promise.all([ensureCasualGamesSchema(pool), ensureNumberSortSchema(pool), ensureDartsSchema(pool)]).catch(error => console.error("Mini-game schema initialization failed:", error));
+  await Promise.all([ensureCasualGamesSchema(pool), ensureNumberSortSchema(pool), ensureDartsSchema(pool), ensurePoolGemsSchema()]).catch(error => console.error("Mini-game schema initialization failed:", error));
 }
 
 const app = express();
@@ -92,10 +92,6 @@ function verifyTelegramWebAppInitData(initData) {
   } catch {
     return null;
   }
-}
-
-if (pool) {
-  ensurePoolGemsSchema().catch(error => console.error("[POOL GEMS] Schema initialization failed:", error));
 }
 
 app.get("/api/pool/gems", async (req, res) => {
