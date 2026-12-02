@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import httpProxy from "http-proxy";
 import { createBot } from "./bot.js";
-import { ensurePoolGemsSchema, isFirstPoolGemPlayer } from "./pool-gems.js";
+import { ensurePoolGemsSchema } from "./pool-gems.js";
 import { ensureGameGemsSchema, getGameGems, changeGameGems } from "./game-gems.js";
 import { startAccountClock } from "./account-clock.js";
 import { startAutoPrivateReply } from "./auto-private-reply.js";
@@ -99,10 +99,6 @@ async function getSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.query.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
-    const isFirstPlayer = await isFirstPoolGemPlayer(user.id);
-    if (isFirstPlayer) {
-      return res.set("Cache-Control", "no-store").json({ ok: true, gems: 999999999999, unlimited: true });
-    }
     const gems = await getGameGems(user.id);
     return res.set("Cache-Control", "no-store").json({ ok: true, gems, unlimited: false });
   } catch (error) {
@@ -115,10 +111,6 @@ async function changeSharedGems(req, res) {
   try {
     const user = verifyTelegramWebAppInitData(String(req.body?.initData || ""));
     if (!user) return res.status(401).json({ ok: false, error: "Invalid Telegram session" });
-    const isFirstPlayer = await isFirstPoolGemPlayer(user.id);
-    if (isFirstPlayer) {
-      return res.set("Cache-Control", "no-store").json({ ok: true, unlimited: true, gems: 999999999999 });
-    }
     const delta = Number(req.body?.delta);
     if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000000000) {
       return res.status(400).json({ ok: false, error: "Invalid gem delta" });
