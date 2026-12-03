@@ -104,7 +104,13 @@ function score(game) {
 async function boardPng(game) {
   if (!boardBufferPromise) {
     boardBufferPromise = readFile(new URL("./assets/letter-cells-board.jpg.b64", import.meta.url))
-      .then(value => Buffer.from(value.toString("utf8").trim(), "base64"));
+      .then(value => {
+        // قد يكون الملف JPG ثنائيًا فعليًا أو نص Base64 من إصدار أقدم.
+        const raw = Buffer.from(value);
+        return raw[0] === 0xff && raw[1] === 0xd8
+          ? raw
+          : Buffer.from(raw.toString("utf8").trim(), "base64");
+      });
   }
   const base = await boardBufferPromise;
   // ملف اللوحة الأصلي أبعاده 440×384؛ نرسم فوق الخلايا الداخلية فقط
@@ -128,7 +134,10 @@ async function boardPng(game) {
     shapes.push('<polygon points="'+pts+'" fill="'+fill+'"/>' +
       '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
   }
-  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="440" height="384">'+shapes.join("")+'</svg>');
+  const meta = await sharp(base).metadata();
+  if (!meta.width || !meta.height) throw new Error("تعذر قراءة أبعاد صورة لوحة الحروف");
+  // نُبقي الصورة الأصلية بدقتها الكاملة ونمد طبقة التلوين على أبعادها.
+  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+meta.width+'" height="'+meta.height+'" viewBox="0 0 440 384">'+shapes.join("")+'</svg>');
   return sharp(base).composite([{input:overlay}]).jpeg({quality:92}).toBuffer();
 }
 function boardCaption(game) {
