@@ -88,7 +88,7 @@ export function createBot() {
     // even when that text happens to match an existing alias.
     if (hasCustomCommandSession(ctx.from?.id)) return next();
     const managementText = message.text.trim().replace(/\s+/g, " ");
-    if (["اضف امر", "مسح امر", "الاوامر المضافة", "مسح الاوامر المضافة"].includes(managementText)) return next();
+    if (["اضف امر", "مسح امر", "الاوامر المضافة", "مسح الاوامر المضافة", "اضف خلية الحروف", "حذف خلية الحروف"].includes(managementText)) return next();
     const key = `${ctx.chat.id}:${message.message_id}`;
     if (aliasExecutionKeys.has(key)) return next();
 
