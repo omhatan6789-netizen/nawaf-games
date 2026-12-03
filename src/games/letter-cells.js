@@ -107,13 +107,16 @@ async function boardPng(game) {
       .then(value => {
         // قد يكون الملف JPG ثنائيًا فعليًا أو نص Base64 من إصدار أقدم.
         const raw = Buffer.from(value);
-        return raw[0] === 0xff && raw[1] === 0xd8
+        const isJpeg = raw[0] === 0xff && raw[1] === 0xd8;
+        const isWebp = raw.subarray(0, 4).toString("ascii") === "RIFF" &&
+          raw.subarray(8, 12).toString("ascii") === "WEBP";
+        return isJpeg || isWebp
           ? raw
           : Buffer.from(raw.toString("utf8").trim(), "base64");
       });
   }
   const base = await boardBufferPromise;
-  // ملف اللوحة الأصلي أبعاده 440×384؛ نرسم فوق الخلايا الداخلية فقط
+  // صورة اللوحة الأصلية محفوظة كما هي؛ نرسم فوق الخلايا الداخلية فقط
   // ونُبقي حدود الخلايا والخلفية كما هي في الصورة الثابتة.
   const centers = [
     [132.3,91.7],[178.4,91.7],[224.3,91.7],[270.4,91.7],[316.4,91.7],
