@@ -174,7 +174,7 @@ async function askLetter(ctx, game, letter) {
   game.waiting = true;
   game.pending = null;
   await ctx.api.sendMessage(game.chatId,
-    "🔤 الحرف المختار: <b>" + letter + "</b>\n\n❓ " + pair[0] + "\n\nأول إجابة صحيحة تفوز بالحرف لفريقها!",
+    "🔤 الحرف المختار: <b>" + escapeHtml(letter) + "</b>\n\n❓ " + escapeHtml(pair[0]) + "\n\nأول إجابة صحيحة تفوز بالحرف لفريقها!",
     { parse_mode: "HTML" });
 }
 async function endGame(ctx, game, winner) {
@@ -269,7 +269,7 @@ export async function handleLetterCellsMessage(ctx) {
   }
   game.waiting = false;
   game.pending = { ...player, answer: text };
-  await ctx.reply("🎉 <b>إجابة صحيحة!!</b>\n\n👤 " + player.name + "\n✏️ الإجابة: <b>" + text + "</b>",
+  await ctx.reply("🎉 <b>إجابة صحيحة!!</b>\n\n👤 " + escapeHtml(player.name) + "\n✏️ الإجابة: <b>" + escapeHtml(text) + "</b>",
     { parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "كمل", callback_data: "hc:" + game.id + ":continue:" + player.id }]] } });
   return true;
 }
