@@ -134,11 +134,11 @@ async function boardPng(game) {
     shapes.push('<polygon points="'+pts+'" fill="'+fill+'"/>' +
       '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
   }
-  const meta = await sharp(base).metadata();
+  const meta = await sharp(base, { failOn: "none" }).metadata();
   if (!meta.width || !meta.height) throw new Error("تعذر قراءة أبعاد صورة لوحة الحروف");
   // نُبقي الصورة الأصلية بدقتها الكاملة ونمد طبقة التلوين على أبعادها.
   const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+meta.width+'" height="'+meta.height+'" viewBox="0 0 440 384">'+shapes.join("")+'</svg>');
-  return sharp(base).composite([{input:overlay}]).jpeg({quality:92}).toBuffer();
+  return sharp(base, { failOn: "none" }).composite([{input:overlay}]).jpeg({quality:92}).toBuffer();
 }
 function boardCaption(game) {
   const s = score(game);
