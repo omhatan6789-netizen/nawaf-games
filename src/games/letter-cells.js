@@ -1,38 +1,66 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { pool } from "../db.js";
+import { getRankLevel } from "../ranks.js";
 import { InputFile } from "grammy";
 import sharp from "sharp";
 import { lockBigGame, unlockBigGame } from "./big-game-lock.js";
 
 export const activeLetterCells = new Map();
+const questionSessions = new Map();
+const OWNER_ID = 8453977662;
+let boardBufferPromise;
+const escapeHtml = value => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const db = () => { if (!pool) throw new Error("DATABASE_URL is not configured"); return pool; };
+async function ensureQuestionTable() {
+  await db().query(`CREATE TABLE IF NOT EXISTS letter_cells_questions (
+    id BIGSERIAL PRIMARY KEY, letter TEXT NOT NULL, question TEXT NOT NULL UNIQUE,
+    answers JSONB NOT NULL, created_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+}
+async function canManageQuestions(ctx) {
+  return Number(ctx.from?.id) === OWNER_ID || await getRankLevel(ctx.from.id, ctx.chat.id) >= 2;
+}
+function firstLetter(answer) {
+  const s=normalize(answer); return [...s][0] || "";
+}
+async function getQuestion(letter) {
+  await ensureQuestionTable();
+  const custom=await db().query("SELECT question,answers FROM letter_cells_questions WHERE letter=$1 ORDER BY random() LIMIT 1",[letter]);
+  if(custom.rowCount) return [custom.rows[0].question, Array.isArray(custom.rows[0].answers) ? custom.rows[0].answers : JSON.parse(custom.rows[0].answers)];
+  const options=QUESTIONS[letter] || [];
+  if(!options.length) return null;
+  return options[Math.floor(Math.random()*options.length)];
+}
 
 // هذه هي الحروف الـ25 نفسها الظاهرة في صورة اللعبة، مع تغيير ترتيبها في كل مباراة.
 const LETTERS = [..."ضطفمشاصثخظقتزهرذسكعجوغدلي"];
 const QUESTIONS = {
-  "ا": [["ما الحيوان الذي يعيش في الغابة ويُعرف بملكها؟", "اسد"], ["ما الأداة الرفيعة التي نخيط بها؟", "ابرة"], ["ما اسم الدولة العربية الواقعة شمال السعودية؟", "الاردن"]],
-  "ض": [["ما عكس كلمة نفع؟", "ضرر"], ["ما الشيء الأبيض الذي يتساقط في الشتاء؟", "ضباب"]],
-  "ط": [["ما الشيء الذي نأكل عليه الطعام؟", "طاولة"], ["ما الطائر الذي يطرق الأشجار بمنقاره؟", "طائر نقار الخشب"]],
-  "ف": [["ما الفاكهة الصغيرة التي تنمو في عناقيد؟", "فراولة"], ["ما الحيوان الذي له خرطوم طويل؟", "فيل"]],
-  "م": [["ما الشيء الذي نشربه ولا لون له؟", "ماء"], ["ما اسم الدولة التي عاصمتها القاهرة؟", "مصر"]],
-  "ش": [["ما الشيء الذي يضيء لنا في النهار؟", "شمس"], ["ما النبات الذي له جذع وأغصان وأوراق؟", "شجرة"]],
-  "ص": [["ما الحيوان المعروف بأنه ملك الغابة؟", "صقر"], ["ما عكس كلمة كبير؟", "صغير"]],
-  "ث": [["ما الشيء الذي نلبسه في القدم؟", "ثوب"], ["ما الرقم الذي يأتي بعد سبعة؟", "ثمانية"]],
-  "خ": [["ما الفصل الذي يأتي بعد الصيف؟", "خريف"], ["ما الحيوان الذي يعطي الحليب ويعيش في المزرعة؟", "خروف"]],
-  "ظ": [["ما عكس كلمة نور؟", "ظلام"], ["ما الشيء الذي يظهر من الشمس خلف الأجسام؟", "ظل"]],
-  "ق": [["ما الشيء الذي نكتب به؟", "قلم"], ["ما العضو الذي يضخ الدم؟", "قلب"]],
-  "ت": [["ما الفاكهة التي نأكلها وغالبًا تكون حمراء أو خضراء؟", "تفاحة"], ["ما الفاكهة الحمراء الصغيرة؟", "توت"]],
-  "ز": [["ما الشيء الذي نضعه على الطعام ويُستخرج من الزيتون؟", "زيت"], ["ما اسم الوقت بعد العصر وقبل الليل؟", "زوال"]],
-  "ه": [["ما الطائر الذي ذُكر في قصة سليمان؟", "هدهد"], ["ما الشيء الذي نشم به الروائح؟", "هواء"]],
-  "ر": [["ما عاصمة المملكة العربية السعودية؟", "رياض"], ["ما الفاكهة التي لونها أحمر أو أخضر؟", "رمان"]],
-  "ذ": [["ما اسم الحيوان الذي له أذنان طويلتان ويقفز؟", "ذئب"], ["ما المعدن الأصفر الثمين؟", "ذهب"]],
-  "س": [["ما الشيء الذي نستخدمه لمعرفة الوقت؟", "ساعة"], ["ما الحيوان الذي يعيش في البحر وله زعانف؟", "سمك"]],
-  "ك": [["ما الشيء الذي نقرأه وفيه صفحات؟", "كتاب"], ["ما الحيوان الأليف الذي يحرس المنزل؟", "كلب"]],
-  "ع": [["ما العضو الذي نرى به؟", "عين"], ["ما الشيء الذي نعيش عليه ويدور حول الشمس؟", "عالم"]],
-  "ج": [["ما الحيوان المعروف بسفينة الصحراء؟", "جمل"], ["ما الطعام المصنوع من الحليب؟", "جبن"]],
-  "و": [["ما الشيء الذي نكتب به على الورق؟", "ورقة"], ["ما الزهرة التي تُهدى في المناسبات؟", "وردة"]],
-  "غ": [["ما عكس كلمة حضور؟", "غياب"], ["ما الشيء الذي يغطي السماء أحيانًا ويحمل المطر؟", "غيم"]],
-  "د": [["ما الشيء الذي نفتح به الباب؟", "دبوس"], ["ما الحيوان الضخم الذي له خرطوم؟", "دب"]],
-  "ل": [["ما الشيء الذي يضيء الغرفة؟", "لمبة"], ["ما عكس كلمة نهار؟", "ليل"]],
-  "ي": [["ما العضو الذي نستخدمه للمشي؟", "يد"], ["ما النبات المتسلق ذو الرائحة الجميلة؟", "ياسمين"]],
+  "ا": [["من هو أول الخلفاء الراشدين؟", ["أبو بكر الصديق"]], ["ما اسم الكتاب الذي أُنزل على موسى عليه السلام؟", ["التوراة"]], ["ما عاصمة دولة الإمارات؟", ["أبوظبي", "ابوظبي"]]],
+  "ض": [["ما اسم صلاة تُصلّى عند حدوث كسوف الشمس؟", ["صلاة الكسوف"]], ["ما عكس كلمة النفع؟", ["ضرر"]]],
+  "ط": [["ما اسم الطائر الذي كلّم الله نبيه سليمان في قصته؟", ["طائر الهدهد", "الهدهد"]], ["ما اسم أطول نهر في العالم وفق التصنيف الشائع؟", ["النيل"]]],
+  "ف": [["ما اسم السورة التي لا تبدأ بالبسملة؟", ["التوبة"]], ["ما اسم العالم المسلم صاحب كتاب المناظر؟", ["ابن الهيثم"]]],
+  "م": [["ما اسم الغار الذي نزل فيه الوحي أول مرة؟", ["غار حراء"]], ["ما اسم الشهر الذي يصوم فيه المسلمون؟", ["رمضان"]], ["ما عاصمة المغرب؟", ["الرباط"]]],
+  "ش": [["ما اسم أول معركة كبرى في الإسلام؟", ["بدر"]], ["ما اسم الشهر الهجري الذي يأتي بعد رمضان؟", ["شوال"]]],
+  "ص": [["ما اسم الصلاة التي ليس فيها ركوع ولا سجود؟", ["صلاة الجنازة"]], ["ما اسم الصحابي الملقب بسيف الله المسلول؟", ["خالد بن الوليد"]]],
+  "ث": [["كم عدد أضلاع المثلث؟", ["ثلاثة", "ثلاث"]], ["ما اسم ثالث أشهر السنة الميلادية؟", ["مارس"]]],
+  "خ": [["ما اسم السورة التي تُسمى قلب القرآن؟", ["يس"]], ["ما اسم أول مسجد بُني في الإسلام؟", ["قباء", "مسجد قباء"]]],
+  "ظ": [["ما اسم ما يحجب ضوء الشمس عن الأرض فيمتد خلف الجسم؟", ["ظل"]], ["ما الكلمة التي تعني الاعتقاد دون يقين؟", ["ظن"]]],
+  "ق": [["ما اسم القبلة التي يتجه إليها المسلمون في الصلاة؟", ["الكعبة"]], ["ما اسم السورة التي تعدل ثلث القرآن؟", ["الإخلاص"]]],
+  "ت": [["ما اسم الكتاب الذي أُنزل على عيسى عليه السلام؟", ["الإنجيل", "انجيل"]], ["ما اسم المدينة التي وُلد فيها النبي ﷺ؟", ["مكة"]]],
+  "ز": [["ما اسم الركن الذي يخرج فيه المسلم جزءًا من ماله للمستحقين؟", ["زكاة"]], ["ما اسم البحر الواقع غرب المملكة العربية السعودية؟", ["البحر الأحمر"]]],
+  "ه": [["ما اسم النبي الذي ابتلعه الحوت؟", ["يونس"]], ["ما اسم الطائر الذي ورد في قصة سليمان عليه السلام؟", ["هدهد"]]],
+  "ر": [["ما اسم الشهر الذي يلي شعبان؟", ["رمضان"]], ["ما اسم الركن الذي يؤديه المسلم بالحج حول الكعبة؟", ["طواف"]]],
+  "ذ": [["ما اسم الحيوان المعروف بسرعة عدوه وله سنام؟", ["ذئب"]], ["ما اسم المعدن النفيس الأصفر؟", ["ذهب"]]],
+  "س": [["ما اسم السورة التي تبدأ بـ الحمد لله رب العالمين؟", ["الفاتحة"]], ["ما اسم النبي الذي صنع السفينة؟", ["نوح"]]],
+  "ك": [["ما اسم كتاب المسلمين المقدس؟", ["القرآن", "القران"]], ["ما اسم الغطاء الذي يُوضع على الكعبة؟", ["كسوة الكعبة", "كسوة"]]],
+  "ع": [["ما اسم الليلة التي هي خير من ألف شهر؟", ["ليلة القدر"]], ["ما اسم أول شهر في السنة الهجرية؟", ["محرم"]]],
+  "ج": [["ما اسم الغزوة التي وقعت في السنة الخامسة للهجرة حول المدينة؟", ["الخندق", "الأحزاب"]], ["ما اسم المكان الذي يطوف فيه الحجاج حول الكعبة؟", ["جوار الكعبة"]]],
+  "و": [["ما اسم الصلاة التي تؤدى بعد العشاء في رمضان؟", ["وتر", "قيام الليل", "التراويح"]], ["ما اسم الوادي المقدس الذي نودي فيه موسى؟", ["طوى"]]],
+  "غ": [["ما اسم المعركة التي انتصر فيها المسلمون على الروم بقيادة خالد بن الوليد؟", ["اليرموك"]], ["ما اسم الوقت الذي يسبق شروق الشمس؟", ["غسق"]]],
+  "د": [["ما اسم اليوم الذي يجتمع فيه المسلمون لصلاة الجمعة؟", ["الجمعة"]], ["ما اسم النبي الذي سخر الله له الريح؟", ["داود"]]],
+  "ل": [["ما اسم الليلة التي نزل فيها القرآن؟", ["ليلة القدر"]], ["ما اسم اللغة التي نزل بها القرآن الكريم؟", ["لغة عربية", "العربية"]]],
+  "ي": [["ما اسم اليوم الذي يقف فيه الحجاج بعرفة؟", ["يوم عرفة"]], ["ما اسم النبي الذي رفعه الله مكانًا عليًا؟", ["إدريس"]]],
 };
 const TEAMS = {
   red: { name: "الأحمر", color: "#df343b", icon: "🔴" },
@@ -73,41 +101,30 @@ function hasConnection(game, team) {
 function score(game) {
   return { red: game.claimed.filter(x => x === "red").length, blue: game.claimed.filter(x => x === "blue").length };
 }
-function boardSvg(game) {
-  const W = 900, H = 720, R = 49, cells = [];
-  const hex = (x, y, fill, label = "", stroke = "#25243a", labelColor = "#17152b") => {
-    const pts = Array.from({ length: 6 }, (_, i) => {
-      const a = (Math.PI / 3) * i - Math.PI / 6;
-      return (x + R * Math.cos(a)).toFixed(1) + "," + (y + R * Math.sin(a)).toFixed(1);
-    }).join(" ");
-    return '<polygon points="' + pts + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="5"/>' +
-      (label ? '<text x="' + x + '" y="' + (y + 12) + '" text-anchor="middle" font-size="47" font-weight="700" fill="' + labelColor + '" font-family="Arial,sans-serif">' + label + '</text>' : "");
-  };
-  // خلايا الحروف الداخلية: 5 × 5، بنفس الحروف الموجودة في المرجع.
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
-    const i = r * 5 + c, x = 235 + c * 108 + (r % 2) * 54, y = 170 + r * 96;
-    const owner = game.claimed[i], fill = owner ? TEAMS[owner].color : "#fff";
-    cells.push(hex(x, y, fill, game.layout[i], "#242238", owner ? "#fff" : "#211d37"));
-  }
-  // حافة الهدف الحمراء أعلى وأسفل، والزرقاء على الجانبين.
-  for (let c = 0; c < 7; c++) {
-    cells.push(hex(181 + c * 108, 67, TEAMS.red.color, "", "#26243b"));
-    cells.push(hex(181 + c * 108, 650, TEAMS.red.color, "", "#26243b"));
-  }
-  for (let r = 0; r < 5; r++) {
-    const y = 170 + r * 96;
-    cells.push(hex(127 + (r % 2) * 54, y, TEAMS.blue.color, "", "#26243b"));
-    cells.push(hex(775 + (r % 2) * 54, y, TEAMS.blue.color, "", "#26243b"));
-  }
-  const s = score(game);
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
-    '<defs><pattern id="bg" width="90" height="78" patternUnits="userSpaceOnUse"><path d="M22 1 L66 1 L88 39 L66 77 L22 77 L0 39 Z" fill="none" stroke="#171d2b" stroke-width="2"/></pattern></defs>' +
-    '<rect width="100%" height="100%" fill="#0b0f1b"/><rect width="100%" height="100%" fill="url(#bg)"/>' +
-    cells.join("") +
-    '<text x="450" y="704" text-anchor="middle" font-size="25" fill="#fff" font-family="Arial,sans-serif">🔴 ' + s.red + '     🔵 ' + s.blue + '</text></svg>';
-}
 async function boardPng(game) {
-  return sharp(Buffer.from(boardSvg(game))).png().toBuffer();
+  if (!boardBufferPromise) {
+    boardBufferPromise = readFile(new URL("./assets/letter-cells-board.jpg", import.meta.url));
+  }
+  const base = await boardBufferPromise;
+  const centers = [
+    [333,228],[443,228],[552,228],[661,228],[771,228],
+    [278,323],[388,323],[498,323],[607,323],[717,323],
+    [333,418],[443,418],[552,418],[661,418],[771,418],
+    [278,513],[388,513],[498,513],[607,513],[717,513],
+    [333,608],[443,608],[552,608],[661,608],[771,608],
+  ];
+  const polygons=[];
+  for(let i=0;i<25;i++) {
+    const team=game.claimed[i]; if(!team) continue;
+    const [cx,cy]=centers[i], rx=50, ry=57;
+    const points=Array.from({length:6},(_,k)=>{
+      const a=Math.PI/3*k-Math.PI/2;
+      return (cx+rx*Math.cos(a)).toFixed(1)+","+(cy+ry*Math.sin(a)).toFixed(1);
+    }).join(" ");
+    polygons.push('<polygon points="'+points+'" fill="'+TEAMS[team].color+'" fill-opacity="0.94"/>');
+  }
+  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="960">'+polygons.join("")+'</svg>');
+  return sharp(base).composite([{input:overlay}]).jpeg({quality:88}).toBuffer();
 }
 function boardCaption(game) {
   const s = score(game);
@@ -145,10 +162,10 @@ async function sendBoard(ctx, game, withPicker = false) {
   game.boardMessageId = message.message_id;
 }
 async function askLetter(ctx, game, letter) {
-  const pair = questionFor(letter);
+  const pair = await getQuestion(letter);
   if (!pair) { await ctx.reply("ما عندي سؤال جاهز لهذا الحرف حاليًا."); return; }
   game.currentLetter = letter;
-  game.currentAnswer = normalize(pair[1]);
+  game.currentAnswers = new Set((Array.isArray(pair[1]) ? pair[1] : [pair[1]]).map(normalize));
   game.waiting = true;
   game.pending = null;
   await ctx.api.sendMessage(game.chatId,
@@ -168,6 +185,42 @@ export async function handleLetterCellsMessage(ctx) {
   if (!ctx.chat || !ctx.from || typeof ctx.message?.text !== "string" || !["group", "supergroup"].includes(ctx.chat.type)) return false;
   const text = ctx.message.text.trim();
   let game = activeLetterCells.get(ctx.chat.id);
+  if (text === "اضف خلية الحروف" || text === "حذف خلية الحروف") {
+    if (!await canManageQuestions(ctx)) { await ctx.reply("هذا الأمر للمشرفين والمالك فقط."); return true; }
+    questionSessions.set(ctx.from.id,{chatId:ctx.chat.id,action:text.startsWith("اضف")?"add":"delete",stage:"question"});
+    await ctx.reply(text.startsWith("اضف") ? "أرسل السؤال الآن." : "أرسل نص السؤال نفسه فقط لحذفه.");
+    return true;
+  }
+  const session=questionSessions.get(ctx.from.id);
+  if(session && session.chatId===ctx.chat.id) {
+    if (text === "الغاء") { questionSessions.delete(ctx.from.id); await ctx.reply("تم إلغاء العملية."); return true; }
+    if (!await canManageQuestions(ctx)) { questionSessions.delete(ctx.from.id); await ctx.reply("انتهت صلاحيتك لإدارة الأسئلة."); return true; }
+    await ensureQuestionTable();
+    if(session.action==="delete") {
+      const removed=await db().query("DELETE FROM letter_cells_questions WHERE question=$1 RETURNING id",[text]);
+      questionSessions.delete(ctx.from.id);
+      await ctx.reply(removed.rowCount ? "تم حذف السؤال وإجاباته." : "ما لقيت هذا السؤال ضمن الأسئلة المضافة.");
+      return true;
+    }
+    if(session.stage==="question") {
+      if(text.length<5 || text.length>500) { await ctx.reply("السؤال لازم يكون بين 5 و500 حرف."); return true; }
+      session.question=text; session.stage="answers";
+      await ctx.reply("أرسل من إجابة إلى 5 إجابات صحيحة، كل إجابة في سطر مستقل برسالة واحدة.");
+      return true;
+    }
+    if(session.stage==="answers") {
+      const answers=[...new Set(text.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean))];
+      if(!answers.length || answers.length>5) { await ctx.reply("أرسل من إجابة إلى 5 إجابات، كل إجابة في سطر مستقل."); return true; }
+      const letters=new Set(answers.map(firstLetter));
+      if(letters.size!==1 || !LETTERS.includes([...letters][0])) { await ctx.reply("كل الإجابات لازم تبدأ بنفس حرف من حروف اللوحة."); return true; }
+      const letter=[...letters][0];
+      await db().query("INSERT INTO letter_cells_questions(letter,question,answers,created_by) VALUES($1,$2,$3::jsonb,$4) ON CONFLICT(question) DO UPDATE SET letter=EXCLUDED.letter,answers=EXCLUDED.answers,created_by=EXCLUDED.created_by",
+        [letter,session.question,JSON.stringify(answers),String(ctx.from.id)]);
+      questionSessions.delete(ctx.from.id);
+      await ctx.reply("تمت إضافة السؤال بنجاح.\\nالحرف: "+letter+"\\nعدد الإجابات المقبولة: "+answers.length);
+      return true;
+    }
+  }
   if (text === "خلية الحروف") {
     if (game) { await ctx.reply("⚠️ توجد لعبة خلية الحروف قائمة بالفعل."); return true; }
     if (!lockBigGame(ctx.chat.id, "letter_cells", "خلية الحروف")) { await ctx.reply("⚠️ توجد لعبة أخرى قائمة بالفعل في المجموعة."); return true; }
@@ -175,7 +228,7 @@ export async function handleLetterCellsMessage(ctx) {
       id: randomBytes(4).toString("hex"), chatId: ctx.chat.id, hostId: ctx.from.id,
       players: new Map(), started: false, finished: false, layout: shuffle(LETTERS),
       claimed: Array(25).fill(null), waiting: false, pending: null, currentLetter: null,
-      currentAnswer: null, boardMessageId: null,
+      currentAnswers: null, boardMessageId: null,
     };
     activeLetterCells.set(ctx.chat.id, game);
     const m = await ctx.reply("<b>🔠 خلية الحروف</b>\n\nانضموا للفريق الأحمر أو الأزرق.\nالأحمر يحاول يوصل من اليسار لليمين، والأزرق من الأعلى للأسفل.\n\n" +
@@ -203,7 +256,7 @@ export async function handleLetterCellsMessage(ctx) {
   }
   if (!game.started || !game.waiting || game.pending) return false;
   const answer = normalize(text);
-  if (answer !== game.currentAnswer) return false;
+  if (!game.currentAnswers?.has(answer)) return false;
   const player = { id: ctx.from.id, name: displayName(ctx.from), team: game.players.get(ctx.from.id)?.team || null };
   if (!player.team) {
     await ctx.reply("إجابتك صحيحة، لكن لازم تنضم للفريق الأحمر أو الأزرق قبل ما تقدر تحسم الحرف.");
