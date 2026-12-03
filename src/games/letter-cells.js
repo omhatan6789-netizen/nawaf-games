@@ -118,12 +118,14 @@ async function boardPng(game) {
   const base = await boardBufferPromise;
   // صورة اللوحة الأصلية محفوظة كما هي؛ نرسم فوق الخلايا الداخلية فقط
   // ونُبقي حدود الخلايا والخلفية كما هي في الصورة الثابتة.
+  // مراكز الخلايا البيضاء الفعلية في قالب 440×384 (مقاسة من الصورة الأصلية).
+  // ترتيبها صفوف متعرجة: 5 خلايا في كل صف، دون أي خلايا مرسومة إضافية.
   const centers = [
-    [132.3,91.7],[178.4,91.7],[224.3,91.7],[270.4,91.7],[316.4,91.7],
-    [110.0,138.0],[156.1,138.0],[202.1,138.0],[248.2,138.0],[294.2,138.0],
-    [132.3,184.3],[178.4,184.3],[224.3,184.3],[270.4,184.3],[316.4,184.3],
-    [110.0,230.6],[156.1,230.6],[202.1,230.6],[248.2,230.6],[294.2,230.6],
-    [132.3,276.9],[178.4,276.9],[224.3,276.9],[270.4,276.9],[316.4,276.9],
+    [133.2,91.2],[177.0,91.2],[220.8,91.2],[264.6,91.2],[308.4,91.2],
+    [111.2,128.8],[155.2,128.8],[199.2,128.8],[242.8,128.8],[286.8,128.8],
+    [133.2,166.8],[177.0,166.8],[220.8,166.8],[264.6,166.8],[308.8,166.8],
+    [111.2,204.8],[155.2,204.8],[199.2,204.8],[242.8,204.8],[286.8,204.8],
+    [133.2,242.8],[177.0,242.8],[220.8,242.8],[264.6,242.8],[308.4,242.8],
   ];
   const shapes=[];
   for(let i=0;i<25;i++) {
@@ -131,11 +133,11 @@ async function boardPng(game) {
     const fill=team ? TEAMS[team].color : "#ffffff";
     const pts=Array.from({length:6},(_,k)=>{
       const angle=Math.PI/3*k-Math.PI/2;
-      return (cx+20.0*Math.cos(angle)).toFixed(2)+","+(cy+21.8*Math.sin(angle)).toFixed(2);
+      return (cx+20.5*Math.cos(angle)).toFixed(2)+","+(cy+22.8*Math.sin(angle)).toFixed(2);
     }).join(" ");
     const letter=escapeHtml(game.layout[i]);
     shapes.push('<polygon points="'+pts+'" fill="'+fill+'"/>' +
-      '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
+      '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
   }
   const meta = await sharp(base, { failOn: "none" }).metadata();
   if (!meta.width || !meta.height) throw new Error("تعذر قراءة أبعاد صورة لوحة الحروف");
