@@ -107,14 +107,14 @@ async function boardPng(game) {
       .then(value => Buffer.from(value.toString("utf8").trim(), "base64"));
   }
   const base = await boardBufferPromise;
-  // نفس الصورة الأصلية؛ نغطي مساحة الخلايا فقط لإخفاء حروف الصورة القديمة،
-  // ثم نكتب ترتيب حروف المباراة الحالية ونلوّن الخانات المحسومة.
+  // ملف اللوحة الأصلي أبعاده 440×384؛ نرسم فوق الخلايا الداخلية فقط
+  // ونُبقي حدود الخلايا والخلفية كما هي في الصورة الثابتة.
   const centers = [
-    [249.8,171],[332.3,171],[414,171],[496.1,171],[578.3,171],
-    [208.5,242.3],[291,242],[373.1,242],[455.3,242],[537.4,242],
-    [249.8,313.5],[332.3,313.1],[414,313.5],[496.1,313.1],[578.3,313.1],
-    [208.5,384.8],[291,384.4],[373.1,384.4],[455.3,384.4],[537.4,384.8],
-    [249.8,456],[332.3,456],[414,456],[496.1,456],[578.6,456],
+    [132.3,91.7],[178.4,91.7],[224.3,91.7],[270.4,91.7],[316.4,91.7],
+    [110.0,128.7],[156.1,128.7],[202.1,128.7],[248.2,128.7],[294.2,128.7],
+    [132.3,165.8],[178.4,165.8],[224.3,165.8],[270.4,165.8],[316.4,165.8],
+    [110.0,202.8],[156.1,202.8],[202.1,202.8],[248.2,202.8],[294.2,202.8],
+    [132.3,239.9],[178.4,239.9],[224.3,239.9],[270.4,239.9],[316.4,239.9],
   ];
   const shapes=[];
   for(let i=0;i<25;i++) {
@@ -122,14 +122,14 @@ async function boardPng(game) {
     const fill=team ? TEAMS[team].color : "#ffffff";
     const pts=Array.from({length:6},(_,k)=>{
       const angle=Math.PI/3*k-Math.PI/2;
-      return (cx+37.5*Math.cos(angle)).toFixed(1)+","+(cy+42.5*Math.sin(angle)).toFixed(1);
+      return (cx+20.0*Math.cos(angle)).toFixed(2)+","+(cy+21.8*Math.sin(angle)).toFixed(2);
     }).join(" ");
     const letter=escapeHtml(game.layout[i]);
     shapes.push('<polygon points="'+pts+'" fill="'+fill+'"/>' +
-      '<text x="'+cx+'" y="'+(cy+9)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="36" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
+      '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
   }
-  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="825" height="720">'+shapes.join("")+'</svg>');
-  return sharp(base).composite([{input:overlay}]).jpeg({quality:90}).toBuffer();
+  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="440" height="384">'+shapes.join("")+'</svg>');
+  return sharp(base).composite([{input:overlay}]).jpeg({quality:92}).toBuffer();
 }
 function boardCaption(game) {
   const s = score(game);
