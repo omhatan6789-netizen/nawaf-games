@@ -147,7 +147,7 @@ async function boardPng(game) {
       }
     }
   }
-  return sharp(data, { raw: info }).jpeg({ quality: 94 }).toBuffer();
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).jpeg({ quality: 94 }).toBuffer();
 }
 function boardCaption(game) {
   const s = score(game);
