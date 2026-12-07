@@ -136,8 +136,7 @@ async function boardPng(game) {
       return (cx+20.5*Math.cos(angle)).toFixed(2)+","+(cy+22.8*Math.sin(angle)).toFixed(2);
     }).join(" ");
     const letter=escapeHtml(game.layout[i]);
-    shapes.push('<polygon points="'+pts+'" fill="'+fill+'"/>' +
-      '<text x="'+cx+'" y="'+(cy+7)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="'+(team?"#ffffff":"#171727")+'">'+letter+'</text>');
+    shapes.push('<polygon points="'+pts+'" fill="'+fill+'" fill-opacity="'+(team?"0.78":"0")+'"/>');
   }
   const meta = await sharp(base, { failOn: "none" }).metadata();
   if (!meta.width || !meta.height) throw new Error("تعذر قراءة أبعاد صورة لوحة الحروف");
@@ -245,7 +244,7 @@ export async function handleLetterCellsMessage(ctx) {
     if (!lockBigGame(ctx.chat.id, "letter_cells", "خلية الحروف")) { await ctx.reply("⚠️ توجد لعبة أخرى قائمة بالفعل في المجموعة."); return true; }
     game = {
       id: randomBytes(4).toString("hex"), chatId: ctx.chat.id, hostId: ctx.from.id,
-      players: new Map(), started: false, finished: false, layout: shuffle(LETTERS),
+      players: new Map(), started: false, finished: false, layout: [...LETTERS],
       claimed: Array(25).fill(null), waiting: false, pending: null, currentLetter: null,
       currentAnswers: null, boardMessageId: null,
     };
