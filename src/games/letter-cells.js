@@ -135,7 +135,6 @@ async function boardPng(game) {
       const angle=Math.PI/3*k-Math.PI/2;
       return (cx+20.5*Math.cos(angle)).toFixed(2)+","+(cy+22.8*Math.sin(angle)).toFixed(2);
     }).join(" ");
-    const letter=escapeHtml(game.layout[i]);
     shapes.push('<polygon points="'+pts+'" fill="'+fill+'" fill-opacity="'+(team?"0.78":"0")+'"/>');
   }
   const meta = await sharp(base, { failOn: "none" }).metadata();
