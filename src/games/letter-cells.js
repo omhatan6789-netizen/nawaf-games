@@ -94,15 +94,12 @@ function neighbors(index) {
   return candidates.filter(([y, x]) => y >= 0 && y < 5 && x >= 0 && x < 5).map(([y, x]) => y * 5 + x);
 }
 function hasConnection(game, team) {
-  const starts = team === "red" ? [0, 5, 10, 15, 20] : [0, 1, 2, 3, 4];
-  const target = new Set(team === "red" ? [4, 9, 14, 19, 24] : [20, 21, 22, 23, 24]);
-  const queue = starts.filter(i => game.claimed[i] === team), seen = new Set();
-  while (queue.length) {
-    const i = queue.shift();
-    if (target.has(i)) return true;
-    if (seen.has(i)) continue;
-    seen.add(i);
-    for (const n of neighbors(i)) if (!seen.has(n) && game.claimed[n] === team) queue.push(n);
+  // يفوز أي فريق إذا أكمل صفًا أفقيًا أو عمودًا رأسيًا كاملًا.
+  for (let row = 0; row < 5; row++) {
+    if (Array.from({ length: 5 }, (_, col) => game.claimed[row * 5 + col]).every(owner => owner === team)) return true;
+  }
+  for (let col = 0; col < 5; col++) {
+    if (Array.from({ length: 5 }, (_, row) => game.claimed[row * 5 + col]).every(owner => owner === team)) return true;
   }
   return false;
 }
@@ -121,29 +118,39 @@ async function boardPng(game) {
     [277,530],[388,530],[498,530],[608,530],[718,530],
     [333,620],[444,620],[550,620],[660,620],[770,620],
   ];
+  const insidePolygon = (x, y, points) => {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [xi, yi] = points[i], [xj, yj] = points[j];
+      const crosses = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi);
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  };
   for (let i = 0; i < 25; i++) {
     const team = game.claimed[i];
     if (!team) continue;
     const [cx, cy] = centers[i];
     const [tr, tg, tb] = team === "red" ? [223, 52, 59] : [40, 116, 208];
-    const rx = 53, ry = 48;
-    const minX = Math.max(0, Math.floor(cx-rx)), maxX = Math.min(info.width-1, Math.ceil(cx+rx));
-    const minY = Math.max(0, Math.floor(cy-ry)), maxY = Math.min(info.height-1, Math.ceil(cy+ry));
-    for (let y = minY; y <= maxY; y++) {
-      const ny = Math.abs((y-cy)/ry);
-      if (ny > 0.94) continue;
-      const halfWidth = rx * (1 - ny * 0.5) * 0.94;
-      for (let x = minX; x <= maxX; x++) {
-        if (Math.abs(x-cx) > halfWidth) continue;
-        const p = (y*info.width+x)*info.channels;
-        const red=data[p], green=data[p+1], blue=data[p+2];
-        const lum = 0.299*red + 0.587*green + 0.114*blue;
-        // نعيد تلوين أرضية الخلية الفاتحة فقط، ونترك الحرف الأسود والحدود كما هي.
-        if (lum < 168 || Math.min(red,green,blue) < 150) continue;
-        const shade = 0.58 + 0.42*(lum/255);
-        data[p] = Math.round(tr*shade);
-        data[p+1] = Math.round(tg*shade);
-        data[p+2] = Math.round(tb*shade);
+    // نملأ كامل أرضية السداسي بلون الفريق، ونحوّل رسم الحرف إلى أبيض ليظل مقروءًا.
+    // نترك حد السداسي الداكن الأصلي دون تغيير.
+    const polygon = [
+      [cx, cy - 45], [cx + 48, cy - 23], [cx + 48, cy + 23],
+      [cx, cy + 45], [cx - 48, cy + 23], [cx - 48, cy - 23],
+    ];
+    const minX = Math.max(0, Math.floor(cx - 49)), maxX = Math.min(info.width - 1, Math.ceil(cx + 49));
+    const minY = Math.max(0, Math.floor(cy - 46)), maxY = Math.min(info.height - 1, Math.ceil(cy + 46));
+    for (let py = minY; py <= maxY; py++) {
+      for (let px = minX; px <= maxX; px++) {
+        if (!insidePolygon(px + 0.5, py + 0.5, polygon)) continue;
+        const p = (py * info.width + px) * info.channels;
+        const oldR = data[p], oldG = data[p + 1], oldB = data[p + 2];
+        const luminance = 0.299 * oldR + 0.587 * oldG + 0.114 * oldB;
+        if (luminance < 105) {
+          data[p] = 255; data[p + 1] = 255; data[p + 2] = 255;
+        } else {
+          data[p] = tr; data[p + 1] = tg; data[p + 2] = tb;
+        }
       }
     }
   }
