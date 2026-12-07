@@ -9,7 +9,6 @@ import { lockBigGame, unlockBigGame } from "./big-game-lock.js";
 export const activeLetterCells = new Map();
 const questionSessions = new Map();
 const OWNER_ID = 8453977662;
-let boardBufferPromise;
 const escapeHtml = value => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const db = () => { if (!pool) throw new Error("DATABASE_URL is not configured"); return pool; };
 async function ensureQuestionTable() {
@@ -62,6 +61,15 @@ const QUESTIONS = {
   "ل": [["ما وحدة قياس الاستضاءة؟", ["لوكس"]], ["ما اسم الليلة التي هي خير من ألف شهر؟", ["ليلة القدر"]], ["ما عكس النهار؟", ["ليل"]]],
   "ي": [["ما اسم العنصر الكيميائي الذي رمزه I؟", ["يود"]], ["ما اسم النبي الذي أُلقي في الجب صغيرًا؟", ["يوسف"]], ["ما اسم اليوم الذي يقف فيه الحجاج بعرفة؟", ["يوم عرفة"]]],
 };
+const BOARD_TEMPLATES = [
+  { file: "IMG_7733.jpeg", letters: "ج ر س ع ف ط ك م ز ض ص ي ا خ ت ذ ق ه د ش ل ظ غ و ث" },
+  { file: "IMG_7732.jpeg", letters: "ر غ ا ث ك ذ ض ي ج ه ط م ت س ف خ ز ص ش ل ع ظ ق و د" },
+  { file: "IMG_7731.jpeg", letters: "ك ه ذ ف ج ش و غ ي د ت س ل ط ص ق ر ع م ا ز ض ظ خ ث" },
+  { file: "IMG_7730.jpeg", letters: "ث ظ و ش د ا ص ث ج ص م خ ز ر ع غ ف ك ه ي ق ل ض ط ذ" },
+  { file: "IMG_7729.jpeg", letters: "ج ر س ع ف ط ك ز ض م ص ي ا خ ت ش د ه ق ذ و غ ل ظ ث" },
+  { file: "IMG_7727.jpeg", letters: "ه ض ر ط ف ش ث م خ ظ ا ز ق ض ع ت د س ك ع ج ي ذ و خ غ" },
+  { file: "IMG_7723.jpeg", letters: "ض ط ف م ش ا ص ث خ ظ ق ت ز ه ر ذ س ك ع ج و غ د ل ي" },
+].map(template => ({ ...template, letters: template.letters.split(" ") }));
 const TEAMS = {
   red: { name: "الأحمر", color: "#df343b", icon: "🔴" },
   blue: { name: "الأزرق", color: "#2874d0", icon: "🔵" },
@@ -102,46 +110,44 @@ function score(game) {
   return { red: game.claimed.filter(x => x === "red").length, blue: game.claimed.filter(x => x === "blue").length };
 }
 async function boardPng(game) {
-  if (!boardBufferPromise) {
-    boardBufferPromise = readFile(new URL("./assets/letter-cells-board.jpg.b64", import.meta.url))
-      .then(value => {
-        // قد يكون الملف JPG ثنائيًا فعليًا أو نص Base64 من إصدار أقدم.
-        const raw = Buffer.from(value);
-        const isJpeg = raw[0] === 0xff && raw[1] === 0xd8;
-        const isWebp = raw.subarray(0, 4).toString("ascii") === "RIFF" &&
-          raw.subarray(8, 12).toString("ascii") === "WEBP";
-        return isJpeg || isWebp
-          ? raw
-          : Buffer.from(raw.toString("utf8").trim(), "base64");
-      });
-  }
-  const base = await boardBufferPromise;
-  // صورة اللوحة الأصلية محفوظة كما هي؛ نرسم فوق الخلايا الداخلية فقط
-  // ونُبقي حدود الخلايا والخلفية كما هي في الصورة الثابتة.
-  // مراكز الخلايا البيضاء الفعلية في قالب 440×384 (مقاسة من الصورة الأصلية).
-  // ترتيبها صفوف متعرجة: 5 خلايا في كل صف، دون أي خلايا مرسومة إضافية.
+  const base = await readFile(new URL("./assets/letter-cells/" + game.templateFile, import.meta.url));
+  const { data, info } = await sharp(base, { failOn: "none" })
+    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  // مواقع الخلايا البيضاء في الصور الأصلية (كل الصور بنفس المقاس والتخطيط).
   const centers = [
-    [133.2,91.2],[177.0,91.2],[220.8,91.2],[264.6,91.2],[308.4,91.2],
-    [111.2,128.8],[155.2,128.8],[199.2,128.8],[242.8,128.8],[286.8,128.8],
-    [133.2,166.8],[177.0,166.8],[220.8,166.8],[264.6,166.8],[308.8,166.8],
-    [111.2,204.8],[155.2,204.8],[199.2,204.8],[242.8,204.8],[286.8,204.8],
-    [133.2,242.8],[177.0,242.8],[220.8,242.8],[264.6,242.8],[308.4,242.8],
+    [333,220],[444,220],[550,220],[660,220],[770,220],
+    [277,330],[388,330],[498,330],[608,330],[718,330],
+    [333,430],[444,430],[550,430],[660,430],[770,430],
+    [277,530],[388,530],[498,530],[608,530],[718,530],
+    [333,620],[444,620],[550,620],[660,620],[770,620],
   ];
-  const shapes=[];
-  for(let i=0;i<25;i++) {
-    const [cx,cy]=centers[i], team=game.claimed[i];
-    const fill=team ? TEAMS[team].color : "#ffffff";
-    const pts=Array.from({length:6},(_,k)=>{
-      const angle=Math.PI/3*k-Math.PI/2;
-      return (cx+20.5*Math.cos(angle)).toFixed(2)+","+(cy+22.8*Math.sin(angle)).toFixed(2);
-    }).join(" ");
-    shapes.push('<polygon points="'+pts+'" fill="'+fill+'" fill-opacity="'+(team?"0.78":"0")+'"/>');
+  for (let i = 0; i < 25; i++) {
+    const team = game.claimed[i];
+    if (!team) continue;
+    const [cx, cy] = centers[i];
+    const [tr, tg, tb] = team === "red" ? [223, 52, 59] : [40, 116, 208];
+    const rx = 53, ry = 48;
+    const minX = Math.max(0, Math.floor(cx-rx)), maxX = Math.min(info.width-1, Math.ceil(cx+rx));
+    const minY = Math.max(0, Math.floor(cy-ry)), maxY = Math.min(info.height-1, Math.ceil(cy+ry));
+    for (let y = minY; y <= maxY; y++) {
+      const ny = Math.abs((y-cy)/ry);
+      if (ny > 0.94) continue;
+      const halfWidth = rx * (1 - ny * 0.5) * 0.94;
+      for (let x = minX; x <= maxX; x++) {
+        if (Math.abs(x-cx) > halfWidth) continue;
+        const p = (y*info.width+x)*info.channels;
+        const red=data[p], green=data[p+1], blue=data[p+2];
+        const lum = 0.299*red + 0.587*green + 0.114*blue;
+        // نعيد تلوين أرضية الخلية الفاتحة فقط، ونترك الحرف الأسود والحدود كما هي.
+        if (lum < 168 || Math.min(red,green,blue) < 150) continue;
+        const shade = 0.58 + 0.42*(lum/255);
+        data[p] = Math.round(tr*shade);
+        data[p+1] = Math.round(tg*shade);
+        data[p+2] = Math.round(tb*shade);
+      }
+    }
   }
-  const meta = await sharp(base, { failOn: "none" }).metadata();
-  if (!meta.width || !meta.height) throw new Error("تعذر قراءة أبعاد صورة لوحة الحروف");
-  // نُبقي الصورة الأصلية بدقتها الكاملة ونمد طبقة التلوين على أبعادها.
-  const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+meta.width+'" height="'+meta.height+'" viewBox="0 0 440 384">'+shapes.join("")+'</svg>');
-  return sharp(base, { failOn: "none" }).composite([{input:overlay}]).jpeg({quality:92}).toBuffer();
+  return sharp(data, { raw: info }).jpeg({ quality: 94 }).toBuffer();
 }
 function boardCaption(game) {
   const s = score(game);
@@ -178,10 +184,11 @@ async function sendBoard(ctx, game, withPicker = false) {
   });
   game.boardMessageId = message.message_id;
 }
-async function askLetter(ctx, game, letter) {
+async function askLetter(ctx, game, letter, cellIndex = null) {
   const pair = await getQuestion(letter);
   if (!pair) { await ctx.reply("ما عندي سؤال جاهز لهذا الحرف حاليًا."); return; }
   game.currentLetter = letter;
+  game.currentCellIndex = Number.isInteger(cellIndex) ? cellIndex : game.layout.findIndex((value, i) => value === letter && !game.claimed[i]);
   game.currentAnswers = new Set((Array.isArray(pair[1]) ? pair[1] : [pair[1]]).map(normalize));
   game.waiting = true;
   game.pending = null;
@@ -243,7 +250,8 @@ export async function handleLetterCellsMessage(ctx) {
     if (!lockBigGame(ctx.chat.id, "letter_cells", "خلية الحروف")) { await ctx.reply("⚠️ توجد لعبة أخرى قائمة بالفعل في المجموعة."); return true; }
     game = {
       id: randomBytes(4).toString("hex"), chatId: ctx.chat.id, hostId: ctx.from.id,
-      players: new Map(), started: false, finished: false, layout: [...LETTERS],
+      players: new Map(), started: false, finished: false,
+      ...(() => { const template = BOARD_TEMPLATES[Math.floor(Math.random() * BOARD_TEMPLATES.length)]; return { templateFile: template.file, layout: [...template.letters] }; })(),
       claimed: Array(25).fill(null), waiting: false, pending: null, currentLetter: null,
       currentAnswers: null, boardMessageId: null,
     };
@@ -267,7 +275,8 @@ export async function handleLetterCellsMessage(ctx) {
     game.started = true;
     try { await ctx.api.editMessageReplyMarkup(game.chatId, game.setupMessageId, { reply_markup: { inline_keyboard: [] } }); } catch {}
     await sendBoard(ctx, game);
-    const first = shuffle(LETTERS)[0];
+    const availableLetters = [...new Set(game.layout)].filter(letter => (QUESTIONS[letter] || []).length);
+    const first = shuffle(availableLetters)[0];
     await askLetter(ctx, game, first);
     return true;
   }
@@ -308,7 +317,7 @@ export async function handleLetterCellsCallback(ctx) {
     if (!game.pending || String(game.pending.id) !== value || uid !== game.pending.id) {
       await ctx.answerCallbackQuery({ text: "زر المتابعة لصاحب الإجابة الصحيحة فقط." }); return true;
     }
-    const pending = game.pending, index = game.layout.indexOf(game.currentLetter);
+    const pending = game.pending, index = game.currentCellIndex;
     if (index < 0 || game.claimed[index]) { await ctx.answerCallbackQuery({ text: "الحرف لم يعد متاحًا." }); return true; }
     game.claimed[index] = pending.team;
     game.pending = null;
@@ -330,7 +339,7 @@ export async function handleLetterCellsCallback(ctx) {
     game.pendingChooser = null;
     await ctx.answerCallbackQuery({ text: "تم اختيار الحرف " + letter });
     try { await ctx.api.editMessageReplyMarkup(game.chatId, ctx.callbackQuery.message.message_id, { reply_markup: { inline_keyboard: [] } }); } catch {}
-    await askLetter(ctx, game, letter);
+    await askLetter(ctx, game, letter, index);
     return true;
   }
   await ctx.answerCallbackQuery();
