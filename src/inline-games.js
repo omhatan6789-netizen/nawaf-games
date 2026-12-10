@@ -21,7 +21,7 @@ async function ensureInlineLobbyGameTypes() {
       await pool.query(`
         ALTER TABLE online_game_lobbies
         ADD CONSTRAINT online_game_lobbies_game_type_check
-        CHECK (game_type IN ('connect','dots','memory','word','match','find','number','sort','carrom','gravity','snowball','darts','chips','pool'))
+        CHECK (game_type IN ('connect','dots','memory','word','match','find','number','sort','gravity','snowball','darts','chips','pool'))
         NOT VALID
       `);
     })().catch(error => {
@@ -41,7 +41,6 @@ const GAME_INFO = {
   find: ["Find Match 🔎", "اعثر على الغرض المشترك قبل خصمك"],
   number: ["خمن الرقم 🎯", "اكتشف الرقم مع تلميحات أعلى أو أقل"],
   sort: ["ترتيب الأرقام 🔢", "رتّب اللوحة قبل انتهاء الوقت"],
-  carrom: ["الكيرم 🎯", "صوّب الأقراص نحو الجيوب وتحدَّ لاعبًا آخر"],
   gravity: ["جري الجاذبية 🏃", "بدّل الجاذبية وتجاوز العقبات مع لاعب آخر"],
   snowball: ["كرة الثلج ❄️", "صوّب كرات الثلج وتحدَّ لاعبًا آخر"],
   darts: ["السهام 🎯", "صوّب بدقة لتصل إلى الصفر قبل خصمك"],
@@ -62,7 +61,6 @@ function selectGames(query = "") {
   if (/(find match|فايند ماتش|اعثر|العثور)/i.test(value)) return ["find"];
   if (/(تطابق البطاقات|مطابقة|match)/i.test(value)) return ["match"];
   if (/(خمن|كلمة|word)/i.test(value)) return ["word"];
-  if (/(كيرم|carrom)/i.test(value)) return ["carrom"];
   if (/(كرة الثلج|ثلج|snowball)/i.test(value)) return ["snowball"];
   if (/(جري الجاذبية|الجاذبية|gravity)/i.test(value)) return ["gravity"];
   if (/(السهام|سهام|darts?|dart)/i.test(value)) return ["darts"];
@@ -86,8 +84,8 @@ async function createLobby(gameType, user) {
     const id = await createInlineNumberSortRoom(pool, user);
     return { id, startapp: `sort_${id}` };
   }
-  if (gameType === "carrom" || gameType === "gravity" || gameType === "snowball" || gameType === "chips" || gameType === "pool") {
-    const port = gameType === "carrom" ? 10001 : gameType === "gravity" ? 10002 : gameType === "snowball" ? 10003 : gameType === "chips" ? 10004 : 10005;
+  if (gameType === "gravity" || gameType === "snowball" || gameType === "chips" || gameType === "pool") {
+    const port = gameType === "gravity" ? 10002 : gameType === "snowball" ? 10003 : gameType === "chips" ? 10004 : 10005;
     const response = await fetch(`http://127.0.0.1:${port}/api/internal/inline-room`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-bot-token": process.env.BOT_TOKEN },
@@ -96,8 +94,7 @@ async function createLobby(gameType, user) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || !data.roomId) throw new Error(data.error || "تعذر إنشاء غرفة اللعبة");
-    const prefix = gameType === "carrom" ? "carrom_" : gameType === "gravity" ? "gravity_" : gameType === "snowball" ? "snowball_" : gameType === "chips" ? "potato_"
-      : gameType === "pool" ? "pool_" : "pool_";
+    const prefix = gameType === "gravity" ? "gravity_" : gameType === "snowball" ? "snowball_" : gameType === "chips" ? "potato_" : "pool_";
     return { id: data.roomId, startapp: `${prefix}${data.roomId}` };
   }
   if (gameType === "word") {
@@ -221,7 +218,6 @@ export async function handleInlineGameChosen(ctx) {
     const prefix = ["match", "find", "number"].includes(gameType) ? `casual_${gameType}_`
       : gameType === "sort" ? "sort_"
       : gameType === "word" ? "word_"
-      : gameType === "carrom" ? "carrom_"
       : gameType === "gravity" ? "gravity_"
       : gameType === "snowball" ? "snowball_"
       : gameType === "chips" ? "potato_"
