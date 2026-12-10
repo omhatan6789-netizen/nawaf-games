@@ -59,7 +59,6 @@ if (pool) {
 const app = express();
 const port = Number(process.env.PORT || 10000);
 const gameDefinitions = [
-  { name: "carrom", port: 10001 },
   { name: "gravity", port: 10002 },
   { name: "snowball", port: 10003 },
   { name: "chips", port: 10004, cwd: "games-src/chips/al-batates-game" },
@@ -381,10 +380,6 @@ if (process.env.ENABLE_GAME_SERVERS !== "false") {
 
 server.on("upgrade", (req, socket, head) => {
   const pathname = new URL(req.url || "/", "http://localhost").pathname;
-  if (pathname === "/ws/carrom") {
-    gameProxies.get("carrom")?.ws(req, socket, head);
-    return;
-  }
   if (pathname === "/ws/gravity") {
     gameProxies.get("gravity")?.ws(req, socket, head);
     return;
