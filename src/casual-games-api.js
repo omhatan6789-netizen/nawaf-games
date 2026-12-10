@@ -55,18 +55,16 @@ async function save(c,id,row,status=row.status,state=obj(row.state),players=obj(
 async function advanceFind(c,row){const state=obj(row.state),players=obj(row.players),settings=obj(row.settings),t=Date.now()/1000;if(row.status!=="playing")return row;if(state.winner_id!=null&&t>=Number(state.final_due_at||t+999)){const q=await c.query("UPDATE casual_game_rooms SET status='finished',updated_at=NOW() WHERE id=$1 RETURNING *",[row.id]);return q.rows[0];}if(state.round_winner_id!=null&&state.winner_id==null&&t>=Number(state.round_next_at||t+999)){resetFind(state,settings,row.mode);return save(c,row.id,row,row.status,state);}return row;}
 async function applyExpiry(c,row){let state=obj(row.state),players=obj(row.players),settings=obj(row.settings);if(row.status==="playing"&&expired(players,state,settings,row.game_type)){return save(c,row.id,row,state.end_reason?"finished":"playing",state,players,settings);}return row;}
 function validateSettings(type,raw){const s={...raw};if(type==="find"){if(!LEVELS.includes(s.difficulty))s.difficulty="متوسط";s.target_score=Math.max(1,Math.min(10,Number(s.target_score||5)));s.turn_seconds=20;}else if(type==="match"){s.card_count=Number(s.card_count||16);if(!CARD_COUNTS.includes(s.card_count))throw fail("اختر عدد البطاقات من 12 أو 16 أو 20 أو 24 أو 30");s.difficulty=LEVELS.includes(s.difficulty)?s.difficulty:"متوسط";s.turn_seconds=Number(s.turn_seconds||20);}else{const lo=Number(s.min??1),hi=Number(s.max??100),attempts=Number(s.attempts||7);if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi<=lo||hi-lo>1000000)throw fail("نطاق الأرقام غير صالح");if(!Number.isInteger(attempts)||attempts<1||attempts>30)throw fail("عدد المحاولات من 1 إلى 30");s.min=lo;s.max=hi;s.attempts=attempts;s.difficulty=LEVELS.includes(s.difficulty)?s.difficulty:"متوسط";s.turn_seconds=Number(s.turn_seconds||20);}if(s.turn_seconds<5||s.turn_seconds>60)throw fail("مدة الدور من 5 إلى 60 ثانية");return s;}
-let inlineCasualPool = null;
-export function setInlineCasualPool(pool) { inlineCasualPool = pool; }
-export async function createInlineCasualRoom(type, user) {
+export async function createInlineCasualRoom(pool, type, user) {
   if (!["match", "find", "number"].includes(type)) throw fail("اللعبة غير معروفة");
   const name = safeName([user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username);
-  await ensureCasualGamesSchema(inlineCasualPool);
+  await ensureCasualGamesSchema(pool);
   const settings = validateSettings(type, {});
   const players = [{ id: Number(user.id), name }];
   const state = initial(type, settings, players, "online");
   resetDeadline(state, settings);
   const id = crypto.randomUUID();
-  await inlineCasualPool.query(
+  await pool.query(
     "INSERT INTO casual_game_rooms(id,game_type,owner_id,owner_name,mode,status,players,settings,state) VALUES($1,$2,$3,$4,'online','waiting',$5::jsonb,$6::jsonb,$7::jsonb)",
     [id, type, Number(user.id), name, JSON.stringify(players), JSON.stringify(settings), JSON.stringify(state)]
   );
