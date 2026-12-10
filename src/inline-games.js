@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { pool } from "./db.js";
+import { createInlineCasualRoom } from "./casual-games-api.js";
+import { createInlineNumberSortRoom } from "./number-sort-api.js";
 
 let inlineLobbySchemaReady = null;
 async function ensureInlineLobbyGameTypes() {
@@ -76,6 +78,14 @@ function playerName(user) {
 
 async function createLobby(gameType, user) {
   const name = playerName(user);
+  if (["match", "find", "number"].includes(gameType)) {
+    const id = await createInlineCasualRoom(gameType, user);
+    return { id, startapp: `casual_${gameType}_${id}` };
+  }
+  if (gameType === "sort") {
+    const id = await createInlineNumberSortRoom(user);
+    return { id, startapp: `sort_${id}` };
+  }
   if (gameType === "carrom" || gameType === "gravity" || gameType === "snowball" || gameType === "chips" || gameType === "pool") {
     const port = gameType === "carrom" ? 10001 : gameType === "gravity" ? 10002 : gameType === "snowball" ? 10003 : gameType === "chips" ? 10004 : 10005;
     const response = await fetch(`http://127.0.0.1:${port}/api/internal/inline-room`, {
@@ -208,7 +218,9 @@ export async function handleInlineGameChosen(ctx) {
       ? `🔤 تحدي جماعي — ${title}\n\nبدأ ${playerName(chosen.from)} تحديًا في خمن الكلمة. افتحوا اللعبة من الزر بالأسفل وابدؤوا التحدي!`
       : `🎮 @${username} — ${inviteTitle}\n\nاضغطوا الزر بالأسفل لفتح اللعبة والانضمام إلى التحدي داخل الميني آب.`;
 
-    const prefix = gameType === "word" ? "word_"
+    const prefix = ["match", "find", "number"].includes(gameType) ? `casual_${gameType}_`
+      : gameType === "sort" ? "sort_"
+      : gameType === "word" ? "word_"
       : gameType === "carrom" ? "carrom_"
       : gameType === "gravity" ? "gravity_"
       : gameType === "snowball" ? "snowball_"
