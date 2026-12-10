@@ -6,13 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  CarromDisc,
-  CarromPlayerState,
-  FourPlayerMode,
   MAX_SHOT_SPEED,
-  PieceKind,
-  PlayerCount,
-  QueenStatus,
   createInitialCoins,
   createStriker,
   findNearestClearSlider,
@@ -20,6 +14,14 @@ import {
   resolveCarromTurn,
   sliderToStrikerPos,
   stepCarromPhysics,
+} from './src/game/carromPhysics.ts';
+import type {
+  CarromDisc,
+  CarromPlayerState,
+  FourPlayerMode,
+  PieceKind,
+  PlayerCount,
+  QueenStatus,
 } from './src/game/carromPhysics.ts';
 import {
   MINI_APP_INDEX_PATCH,
@@ -445,6 +447,46 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, activeRooms: rooms.size });
+  });
+
+  // Create a Carrom room for the inline-game launcher.
+  // The Telegram user ID is also used by the Mini App as its stable client ID.
+  app.post('/api/internal/inline-room', (req, res) => {
+    if (process.env.BOT_TOKEN && req.headers['x-bot-token'] !== process.env.BOT_TOKEN) {
+      res.status(403).json({ ok: false, error: 'Forbidden' });
+      return;
+    }
+
+    const userId = String(req.body?.userId || '').trim();
+    if (!userId) {
+      res.status(400).json({ ok: false, error: 'Missing userId' });
+      return;
+    }
+
+    const hostId = `tg_${userId}`;
+    const hostName = sanitizeName(req.body?.name, 'مؤسس الغرفة');
+    const roomId = makeRoomId();
+    const room: CarromRoom = {
+      id: roomId,
+      hostId,
+      status: 'lobby',
+      playerCount: 2,
+      fourMode: 'teams',
+      createdAt: Date.now(),
+      players: [{
+        id: hostId,
+        name: hostName,
+        connected: false,
+        withdrawn: false,
+        ws: null,
+      }],
+      spectators: new Map(),
+      game: null,
+      interval: null,
+    };
+
+    rooms.set(roomId, room);
+    res.json({ ok: true, gameType: 'carrom', roomId });
   });
 
   app.get('/api/carrom/room/:id', (req, res) => {
