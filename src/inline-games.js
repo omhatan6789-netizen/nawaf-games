@@ -79,11 +79,11 @@ function playerName(user) {
 async function createLobby(gameType, user) {
   const name = playerName(user);
   if (["match", "find", "number"].includes(gameType)) {
-    const id = await createInlineCasualRoom(gameType, user);
+    const id = await createInlineCasualRoom(pool, gameType, user);
     return { id, startapp: `casual_${gameType}_${id}` };
   }
   if (gameType === "sort") {
-    const id = await createInlineNumberSortRoom(user);
+    const id = await createInlineNumberSortRoom(pool, user);
     return { id, startapp: `sort_${id}` };
   }
   if (gameType === "carrom" || gameType === "gravity" || gameType === "snowball" || gameType === "chips" || gameType === "pool") {
