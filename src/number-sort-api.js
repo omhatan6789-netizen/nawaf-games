@@ -30,7 +30,7 @@ async function finish(c,row){if(row.status!=="playing")return row;const players=
 function heuristic(b,size){let distance=0,conflicts=0;for(let pos=0;pos<b.length;pos++){const v=b[pos];if(!v)continue;const goal=v-1,r=Math.floor(pos/size),c=pos%size,gr=Math.floor(goal/size),gc=goal%size;distance+=Math.abs(r-gr)+Math.abs(c-gc);}for(let r=0;r<size;r++)for(let l=0;l<size;l++){const a=b[r*size+l];if(!a||Math.floor((a-1)/size)!==r)continue;for(let x=l+1;x<size;x++){const z=b[r*size+x];if(z&&Math.floor((z-1)/size)===r&&a>z)conflicts++;}}for(let c=0;c<size;c++)for(let t=0;t<size;t++){const a=b[t*size+c];if(!a||(a-1)%size!==c)continue;for(let y=t+1;y<size;y++){const z=b[y*size+c];if(z&&(z-1)%size===c&&a>z)conflicts++;}}return distance+2*conflicts;}
 function legalNeighbors(empty,size,prev){const r=Math.floor(empty/size),c=empty%size;return [empty-size,empty+size,empty-1,empty+1].filter(i=>i>=0&&i<size*size&&i!==prev&&Math.abs(Math.floor(i/size)-r)+Math.abs(i%size-c)===1);}
 function botStep(bot,size,difficulty){const b=bot.board,blank=b.indexOf(0),options=legalNeighbors(blank,size,bot.previous_blank).map(i=>{const cp=b.slice();[cp[blank],cp[i]]=[cp[i],cp[blank]];return {index:i,board:cp,score:heuristic(cp,size),random:Math.random()};});if(!options.length)return false;let chosen;if(difficulty==="سهل")chosen=options[Math.floor(Math.random()*options.length)];else{const depth=difficulty==="متوسط"?5:14,width=difficulty==="متوسط"?18:72;let beam=[{board:b.slice(),empty:blank,prev:bot.previous_blank??-1,path:[]}];for(let d=0;d<depth;d++){const expanded=[];for(const node of beam){for(const ix of legalNeighbors(node.empty,size,node.prev)){const cp=node.board.slice();[cp[node.empty],cp[ix]]=[cp[ix],cp[node.empty]];expanded.push({score:heuristic(cp,size),random:Math.random(),board:cp,empty:ix,prev:node.empty,path:node.path.concat(ix)});}}if(!expanded.length)break;expanded.sort((a,b)=>a.score-b.score||a.random-b.random);beam=expanded.slice(0,width);if(beam.some(n=>heuristic(n.board,size)===0))break;}beam.sort((a,b)=>heuristic(a.board,size)-heuristic(b.board,size));const first=beam[0]?.path?.[0];chosen=options.find(x=>x.index===first)||options.sort((a,b)=>a.score-b.score)[0];}if(!chosen)return false;bot.board=chosen.board;bot.previous_blank=blank;bot.moves=Number(bot.moves||0)+1;return true;}
-export async function createInlineNumberSortRoom(user) {
+export async function createInlineNumberSortRoom(pool, user) {
   const id = crypto.randomUUID();
   const name = safeName([user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username);
   const size = 3, duration = 120, difficulty = "متوسط";
@@ -38,14 +38,12 @@ export async function createInlineNumberSortRoom(user) {
   const players = [{ id: Number(user.id), name, board: b.slice(), moves: 0 }];
   const settings = { size, duration, difficulty };
   const state = { deadline: null, winner_id: null };
-  await inlineNumberSortPool.query(
+  await pool.query(
     "INSERT INTO number_sort_rooms(id,owner_id,mode,status,players,settings,state) VALUES($1,$2,'online','waiting',$3::jsonb,$4::jsonb,$5::jsonb)",
     [id, Number(user.id), JSON.stringify(players), JSON.stringify(settings), JSON.stringify(state)]
   );
   return id.replace(/-/g, "");
 }
-let inlineNumberSortPool = null;
-export function setInlineNumberSortPool(pool) { inlineNumberSortPool = pool; }
 
 export async function ensureNumberSortSchema(pool){await pool.query("CREATE TABLE IF NOT EXISTS number_sort_settings(id INTEGER PRIMARY KEY CHECK(id=1),background_file_id TEXT,tile_color TEXT NOT NULL DEFAULT '#7f1d2d' CHECK(tile_color ~ '^#[0-9A-Fa-f]{6}$'),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");await pool.query("INSERT INTO number_sort_settings(id) VALUES(1) ON CONFLICT(id) DO NOTHING");await pool.query("CREATE TABLE IF NOT EXISTS number_sort_rooms(id UUID PRIMARY KEY,owner_id BIGINT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('online','bot')),status TEXT NOT NULL DEFAULT 'waiting' CHECK(status IN ('waiting','playing','finished','cancelled')),players JSONB NOT NULL DEFAULT '[]'::jsonb,settings JSONB NOT NULL DEFAULT '{}'::jsonb,state JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");await pool.query("CREATE INDEX IF NOT EXISTS number_sort_rooms_status_idx ON number_sort_rooms(status,updated_at DESC)");}
 export function registerNumberSortRoutes(app,pool,token){
