@@ -46,6 +46,7 @@ const GAME_INFO = {
   darts: ["السهام 🎯", "صوّب بدقة لتصل إلى الصفر قبل خصمك"],
   chips: ["الشبس 🥔", "خبّئ القنابل تحت رقائق الشيبس وتجنب قنابل خصمك"],
   pool: ["البلياردو 🎱", "صوّب الكرات والعب البلياردو مع لاعب آخر"],
+  quran: ["تفسير القرآن 📖", "تحدَّ أصحابك: أول من يصل إلى 10 نقاط يفوز"],
 };
 
 const WORDS = ["سيارة", "مدرسة", "مكتبة", "طائرة", "حاسوب", "نافذة", "حديقة", "مفتاح", "مصباح", "وسادة", "حقيبة", "ثلاجة", "غسالة", "مروحة", "تلفاز", "سفينة", "دراجة", "طاولة", "ملعقة", "تفاحة"];
@@ -66,6 +67,7 @@ function selectGames(query = "") {
   if (/(السهام|سهام|darts?|dart)/i.test(value)) return ["darts"];
   if (/(الشبس|الشيبس|البطاطس|chips?|potato)/i.test(value)) return ["chips"];
   if (/(بلياردو|بليارد|pool)/i.test(value)) return ["pool"];
+  if (/(تفسير|القرآن|القران|quran)/i.test(value)) return ["quran"];
   return Object.keys(GAME_INFO);
 }
 
@@ -120,7 +122,7 @@ async function createLobby(gameType, user) {
   return { id: id.replace(/-/g, ""), startapp: `online_lobby_${id.replace(/-/g, "")}` };
 }
 
-export async function handleInlineGamesQuery(ctx) {
+export async function handleInlineGamesQuery(ctx, quranGame = null) {
   if (!pool || !ctx.inlineQuery) return;
   try {
     const botInfo = await ctx.api.getMe();
@@ -187,7 +189,7 @@ export async function handleInlineGamesQuery(ctx) {
 }
 
 
-export async function handleInlineGameChosen(ctx) {
+export async function handleInlineGameChosen(ctx, quranGame = null) {
   const chosen = ctx.chosenInlineResult;
   if (!chosen?.inline_message_id || !chosen.result_id) return;
 
