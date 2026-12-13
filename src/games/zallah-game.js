@@ -201,6 +201,10 @@ export function createZallahGame(bot) {
       game.nextTimer.unref?.();
       return true;
     }
+    if (raw === 'الزلة' && !game.locked && game.puzzle) {
+      await send(cid, 'زلّة', hintMarkup(game));
+      return true;
+    }
     if (game.locked || !game.puzzle) return false;
 
     const result = evaluateZallahGuess(raw, game.puzzle);
