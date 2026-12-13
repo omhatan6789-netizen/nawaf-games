@@ -43,6 +43,7 @@ import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback }
 import { handleKeyboardGameMessage } from "./games/keyboard-game.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 import { createQuranGame } from "./games/quran-game.js";
+import { createZallahGame } from "./games/zallah-game.js";
 
 const aliasExecutionKeys = new Set();
 
@@ -55,6 +56,7 @@ export function createBot() {
 
   const bot = new Bot(token);
   const quranGame = createQuranGame(bot);
+  const zallahGame = createZallahGame(bot);
   bot.api.config.use(async (prev, method, payload, signal) => prev(method, await applyButtonColors(payload), signal));
 
   // In groups, attach normal bot replies to the message that triggered them.
@@ -130,6 +132,7 @@ export function createBot() {
   bot.callbackQuery(/^penalty:direction:/, handlePenaltyDirectionCallback);
   bot.callbackQuery(/^wr:/, handleWordRaceCallback);
   bot.callbackQuery(/^qw:/, quranGame.handleCallback);
+  bot.callbackQuery(/^zl:/, zallahGame.handleCallback);
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
@@ -180,6 +183,7 @@ export function createBot() {
       if (await handlePenaltyMessage(ctx)) return;
       if (await handleWordRaceMessage(ctx)) return;
       if (await quranGame.handleMessage(ctx)) return;
+      if (await zallahGame.handleMessage(ctx)) return;
       if (await handleLetterCellsMessage(ctx)) return;
       if (await handleKeyboardGameMessage(ctx)) return;
       if (await handleImageQuizMessage(ctx)) return;
