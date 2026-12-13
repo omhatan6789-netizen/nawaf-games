@@ -1,12 +1,11 @@
 import fs from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getRankLevel } from '../ranks.js';
 import { getBigGame, lockBigGame, unlockBigGame } from './big-game-lock.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const words = JSON.parse(gunzipSync(Buffer.from(fs.readFileSync(path.join(dir, 'assets', 'quran-words.json.gz.b64'), 'utf8').trim(), 'base64')).toString('utf8'));
+const words = JSON.parse(fs.readFileSync(path.join(dir, 'assets', 'quran-words.json'), 'utf8'));
 const games = new Map();
 const TARGET = 10, NEXT_MS = 4000, ROUND_MS = 60000;
 const shuffle = a => { const x=[...a]; for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];} return x; };
