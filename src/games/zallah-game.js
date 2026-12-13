@@ -118,9 +118,8 @@ export function createZallahGame(bot) {
     game.roundTimer = setTimeout(async () => {
       if (!game.active || game.locked || game.roundSeq !== currentSeq) return;
       game.locked = true;
-      await send(game.chatId, `⏱️ انتهى الوقت!\n\n✅ ${game.puzzle.answer}`);
-      game.nextTimer = setTimeout(() => void nextRound(game), NEXT_MS);
-      game.nextTimer.unref?.();
+      await send(game.chatId, '⏱️ خلص الوقت!');
+      await nextRound(game);
     }, ROUND_MS);
     game.roundTimer.unref?.();
   }
