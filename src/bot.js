@@ -42,7 +42,6 @@ import { handleLetterCellsMessage, handleLetterCellsCallback } from "./games/let
 import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback } from "./games/image-quiz.js";
 import { handleKeyboardGameMessage } from "./games/keyboard-game.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
-import { createQuranGame } from "./games/quran-game.js";
 
 const aliasExecutionKeys = new Set();
 
@@ -54,7 +53,6 @@ export function createBot() {
   }
 
   const bot = new Bot(token);
-  const quranGame = createQuranGame(bot);
   bot.api.config.use(async (prev, method, payload, signal) => prev(method, await applyButtonColors(payload), signal));
 
   // In groups, attach normal bot replies to the message that triggered them.
@@ -132,7 +130,6 @@ export function createBot() {
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
-  bot.callbackQuery(/^qw:/, quranGame.handleCallback);
   bot.callbackQuery(/^cmdmenu:/, async (ctx) => { await handleCommandsMenuCallback(ctx); });
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
@@ -180,7 +177,6 @@ export function createBot() {
       if (await handlePenaltyMessage(ctx)) return;
       if (await handleWordRaceMessage(ctx)) return;
       if (await handleLetterCellsMessage(ctx)) return;
-      if (await quranGame.handleMessage(ctx)) return;
       if (await handleKeyboardGameMessage(ctx)) return;
       if (await handleImageQuizMessage(ctx)) return;
       if (await handleImageQuizPhoto(ctx)) return;
