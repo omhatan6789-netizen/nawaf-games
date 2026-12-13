@@ -40,8 +40,8 @@ import { handlePenaltyMessage, handlePenaltyDirectionMessage, handlePenaltyDirec
 import { handleWordRaceMessage, handleWordRaceCallback } from "./games/word-race.js";
 import { handleLetterCellsMessage, handleLetterCellsCallback } from "./games/letter-cells.js";
 import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback } from "./games/image-quiz.js";
+import { handleKeyboardGameMessage } from "./games/keyboard-game.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
-import { handleKeyboardGameMessage, handleKeyboardGameCallback } from "./games/keyboard.js";
 
 const aliasExecutionKeys = new Set();
 
@@ -130,7 +130,6 @@ export function createBot() {
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
-  bot.callbackQuery(/^kb:/, handleKeyboardGameCallback);
   bot.callbackQuery(/^cmdmenu:/, async (ctx) => { await handleCommandsMenuCallback(ctx); });
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
