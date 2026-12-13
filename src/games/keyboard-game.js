@@ -152,11 +152,11 @@ export async function handleKeyboardGameMessage(ctx) {
     games.set(game.chatId, game);
     try {
       await ctx.reply(
-        "<b>تم بدأ لعبة الكيبورد ⌨️</b>\\n\\n"
-        + "هدف الفوز: <b>10</b>\\n"
-        + "وقت كل صورة: <b>دقيقتين ونص</b>\\n\\n"
-        + "للدخول اكتب <code>دخول</code>\\n"
-        + "المشرف/الادمن يكتب <code>.ابدا</code> لبدء اللعبة.\\n"
+        "<b>تم بدأ لعبة الكيبورد ⌨️</b>\n\n"
+        + "هدف الفوز: <b>10</b>\n"
+        + "وقت كل صورة: <b>دقيقتين ونص</b>\n\n"
+        + "للدخول اكتب <code>دخول</code>\n"
+        + "المشرف/الادمن يكتب <code>.ابدا</code> لبدء اللعبة.\n"
         + "للخروج اكتب <code>خروج</code>.",
         { parse_mode: "HTML" }
       );
@@ -219,7 +219,8 @@ export async function handleKeyboardGameMessage(ctx) {
     }
     game.started = true;
     game.active = true;
-    await ctx.reply("<b>بدأت لعبة الكيبورد! ⌨️</b>\\nجهزوا إجاباتكم، أول صورة بالطريق.", { parse_mode: "HTML" });    await nextRound(ctx, game);
+    await ctx.reply("<b>بدأت لعبة الكيبورد! ⌨️</b>\nجهزوا إجاباتكم، أول صورة بالطريق.", { parse_mode: "HTML" });
+    await nextRound(ctx, game);
     return true;
   }
 
