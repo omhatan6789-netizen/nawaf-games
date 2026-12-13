@@ -502,5 +502,20 @@ for (const [dir, wsPath, gameType] of [[gravityDest, '/ws/gravity', 'gravity'], 
   fs.writeFileSync(serverFile, server);
 }
 
+// Prepare the Quran interpretation word bank from the uploaded import archive.
+const quranZip = path.join(root, 'imports', 'telegram-quran-addon.zip');
+const quranSource = path.join(temp, 'quran');
+execFileSync('unzip', ['-q', '-o', quranZip, '-d', quranSource]);
+const quranWordsSource = path.join(quranSource, 'telegram-quran-addon', 'quranWords.json');
+if (!fs.existsSync(quranWordsSource)) throw new Error('Missing quranWords.json in telegram-quran-addon.zip');
+const quranWords = JSON.parse(fs.readFileSync(quranWordsSource, 'utf8'));
+if (!Array.isArray(quranWords) || quranWords.length < 100 || new Set(quranWords.map((item) => item.id)).size !== quranWords.length || quranWords.some((item) => !item.id || !item.word || !item.meaning || !Array.isArray(item.distractors) || item.distractors.length < 5)) {
+  throw new Error('Quran word bank validation failed');
+}
+const quranAssets = path.join(root, 'src', 'games', 'assets');
+fs.mkdirSync(quranAssets, { recursive: true });
+fs.copyFileSync(quranWordsSource, path.join(quranAssets, 'quran-words.json'));
+console.log('Prepared Quran interpretation word bank (' + quranWords.length + ' entries).');
+
 fs.rmSync(temp, { recursive: true, force: true });
 console.log('Imported Gravity Run, Snowball, and original Darts sources prepared.');
