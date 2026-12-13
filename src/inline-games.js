@@ -140,6 +140,11 @@ export async function handleInlineGamesQuery(ctx, quranGame = null) {
       const [title, description] = GAME_INFO[gameType];
       const inviteTitle = title.replace(/\s*🃏\s*$/, "");
       const inlineUser = ctx.inlineQuery.from || ctx.from;
+      if (gameType === "quran") {
+        if (!quranGame) continue;
+        results.push(await quranGame.createInlineResult());
+        continue;
+      }
       const room = await createLobby(gameType, inlineUser);
       const roomUrl = `https://t.me/${username}?startapp=${room.startapp}`;
       const messageText = gameType === "word"
