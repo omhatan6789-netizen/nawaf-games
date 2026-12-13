@@ -19,7 +19,7 @@ function choose(g){let a=words.filter(w=>!g.used.has(w.id));if(!a.length){g.used
 export function createQuranGame(bot){
  const send=async(cid,text,reply_markup)=>bot.api.sendMessage(cid,text,reply_markup?{reply_markup}:{});
  const edit=async(g)=>{try{await bot.api.editMessageReplyMarkup(g.chatId,g.messageId,{reply_markup:markup(g)});}catch{}};
- async function next(g,editText=false){if(!g.active)return;stopTimers(g);const w=choose(g);g.word=w;g.options=shuffle([w.word,...w.distractors]);g.correct=g.options.indexOf(w.word);g.claims=Array(6).fill(null);g.attempted.clear();g.token=String(++g.seq);const text='📖 معنى كلمة قرآنية:\n\n'+w.meaning;let sent;
+ async function next(g,editText=false){if(!g.active)return;stopTimers(g);g.locked=false;const w=choose(g);g.word=w;g.options=shuffle([w.word,...w.distractors]);g.correct=g.options.indexOf(w.word);g.claims=Array(6).fill(null);g.attempted.clear();g.token=String(++g.seq);const text='📖 معنى كلمة قرآنية:\n\n'+w.meaning;let sent;
   if(editText&&g.messageId){try{await bot.api.editMessageText(g.chatId,g.messageId,text,{reply_markup:markup(g)});sent={message_id:g.messageId};}catch{sent=null;}}
   if(!sent)sent=await send(g.chatId,text,markup(g));g.messageId=sent?.message_id||g.messageId;
   const token=g.token;g.roundTimer=setTimeout(()=>{if(!g.active||g.token!==token)return;g.locked=true;g.nextTimer=setTimeout(()=>void next(g,true),NEXT_MS);},ROUND_MS);g.roundTimer.unref?.();
