@@ -203,6 +203,7 @@ export async function handleInlineGameChosen(ctx, quranGame = null) {
   const gameType = chosen.result_id.slice(0, separator);
   const roomId = chosen.result_id.slice(separator + 1);
   if (!GAME_INFO[gameType] || !roomId) return;
+  if (gameType === "quran") { if (quranGame) await quranGame.handleInlineChosen(ctx, roomId); return; }
 
   try {
     const photo = await pool.query(
