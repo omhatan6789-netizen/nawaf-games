@@ -201,7 +201,7 @@ export function createZallahGame(bot) {
       game.nextTimer.unref?.();
       return true;
     }
-    if (raw === 'الزلة' && !game.locked && game.puzzle) {
+    if (!game.locked && game.puzzle && raw === game.puzzle.prompt) {
       await send(cid, 'زلّة', hintMarkup(game));
       return true;
     }
