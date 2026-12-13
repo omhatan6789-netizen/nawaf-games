@@ -83,7 +83,12 @@ async function nextRound(ctx, game) {
   await ctx.api.sendPhoto(game.chatId, photo, {
     caption: "⌨️ لعبة الكيبورد\n⏱️ أمامكم دقيقتان ونصف لتخمين الكلمة."
   });
-  game.clueTimer = setTimeout(async () => {\n    if (!game.active || game.locked || game.finished || !item.clue) return;\n    await ctx.api.sendMessage(game.chatId, "💡 تلميح: " + item.clue);\n  }, 60_000);\n  game.clueTimer.unref?.();\n  game.roundTimer = setTimeout(async () => {
+  game.clueTimer = setTimeout(async () => {
+    if (!game.active || game.locked || game.finished || !item.clue) return;
+    await ctx.api.sendMessage(game.chatId, "💡 تلميح: " + item.clue);
+  }, 60_000);
+  game.clueTimer.unref?.();
+  game.roundTimer = setTimeout(async () => {
     if (!game.active || game.locked || game.finished) return;
     game.locked = true;
     await ctx.api.sendMessage(game.chatId,
