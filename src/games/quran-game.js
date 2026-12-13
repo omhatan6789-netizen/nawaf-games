@@ -16,7 +16,7 @@ const admin = async (uid,cid) => Number(await getRankLevel(uid,cid)) >= 2;
 function stopTimers(g){clearTimeout(g.roundTimer);clearTimeout(g.nextTimer);g.roundTimer=g.nextTimer=null;}
 function markup(g){return {inline_keyboard:[0,1,2].map(r=>g.options.slice(r*2,r*2+2).map((word,i)=>{const n=r*2+i,c=g.claims[n];return {text:c?(c.ok?'🟢 ':'🔴 ')+word+' • '+c.name:word,callback_data:`qw:${g.token}:${n}`};}))};}
 function scores(g,final=false){const a=[...g.scores.values()].sort((x,y)=>y.score-x.score);return (final?'🏁 النتائج النهائية':'📊 نتائج لعبة تفسير')+'\n\n'+(a.length?a.map((p,i)=>`${i+1}. ${p.name} — ${p.score}/10`).join('\n'):'لا توجد نقاط مسجلة حتى الآن.');}
-function choose(g){let a=words.filter(w=>!g.used.has(w.id));if(!a.length){g.used.clear();a=words;}const w=a[Math.floor(Math.random()*a.length)];g.used.add(w.id);const distractors=shuffle(words.filter(x=>x.id!==w.id)).slice(0,5).map(x=>x.word);return {...w,distractors};}
+function choose(g){let a=words.filter(w=>!g.used.has(w.id));if(!a.length){g.used.clear();a=words;}const w=a[Math.floor(Math.random()*a.length)];g.used.add(w.id);const distractors=Array.isArray(w.distractors)?w.distractors.slice(0,5):[];return {...w,distractors};}
 export function createQuranGame(bot){
  const send=async(cid,text,reply_markup)=>bot.api.sendMessage(cid,text,reply_markup?{reply_markup}:{});
  const edit=async(g)=>{try{await bot.api.editMessageReplyMarkup(g.chatId,g.messageId,{reply_markup:markup(g)});}catch{}};
