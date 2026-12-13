@@ -27,8 +27,10 @@ const normalize = value => String(value ?? "").trim().toLowerCase()
 function stopTimers(game) {
   if (game.roundTimer) clearTimeout(game.roundTimer);
   if (game.nextTimer) clearTimeout(game.nextTimer);
+  if (game.clueTimer) clearTimeout(game.clueTimer);
   game.roundTimer = null;
   game.nextTimer = null;
+  game.clueTimer = null;
 }
 
 function getResults(game, final = false) {
@@ -81,7 +83,7 @@ async function nextRound(ctx, game) {
   await ctx.api.sendPhoto(game.chatId, photo, {
     caption: "⌨️ لعبة الكيبورد\n⏱️ أمامكم دقيقتان ونصف لتخمين الكلمة."
   });
-  game.roundTimer = setTimeout(async () => {
+  game.clueTimer = setTimeout(async () => {\n    if (!game.active || game.locked || game.finished || !item.clue) return;\n    await ctx.api.sendMessage(game.chatId, "💡 تلميح: " + item.clue);\n  }, 60_000);\n  game.clueTimer.unref?.();\n  game.roundTimer = setTimeout(async () => {
     if (!game.active || game.locked || game.finished) return;
     game.locked = true;
     await ctx.api.sendMessage(game.chatId,
