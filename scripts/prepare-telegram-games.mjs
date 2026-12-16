@@ -1,0 +1,50 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+const root = process.cwd();
+const zip = path.join(root, 'imports', 'telegram-games-bot.zip');
+const temp = path.join(root, '.tmp-telegram-games');
+const source = path.join(temp, 'telegram-games-bot');
+const dest = path.join(root, 'src', 'games', 'assets', 'telegram-games-bot');
+if (!fs.existsSync(zip)) throw new Error('Missing imports/telegram-games-bot.zip');
+fs.rmSync(temp, { recursive: true, force: true });
+fs.mkdirSync(temp, { recursive: true });
+execFileSync('unzip', ['-q', '-o', zip, '-d', temp]);
+for (const file of ['gamesBotEngine.js', 'renderCards.js', 'gamesData.json']) {
+  if (!fs.existsSync(path.join(source, file))) throw new Error('Missing addon file: ' + file);
+}
+fs.rmSync(dest, { recursive: true, force: true });
+fs.mkdirSync(dest, { recursive: true });
+for (const file of ['gamesBotEngine.js', 'renderCards.js', 'gamesData.json']) fs.copyFileSync(path.join(source, file), path.join(dest, file));
+fs.cpSync(path.join(source, 'fonts'), path.join(dest, 'fonts'), { recursive: true });
+const enginePath = path.join(dest, 'gamesBotEngine.js');
+let engine = fs.readFileSync(enginePath, 'utf8');
+function replaceOnce(before, after, label) {
+  if (!engine.includes(before)) throw new Error('Could not patch ' + label);
+  engine = engine.replace(before, after);
+}
+replaceOnce("import { renderGameCardPng } from './renderCards.js';",
+"import { renderGameCardPng } from './renderCards.js';\nimport { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';", 'big-game lock import');
+replaceOnce("  reactToMessage,\n  roundTimeoutMs = 90000,", "  reactToMessage,\n  editMessageReplyMarkup,\n  roundTimeoutMs = 90000,", 'edit markup option');
+replaceOnce("  async function startGameRound(chatId, gameId) {\n    const session = getOrCreateSession(chatId);",
+"  async function startGameRound(chatId, gameId) {\n    const activeLock = getBigGame(chatId);\n    if (activeLock && activeLock.key !== 'telegram-games') { await sendMessage(chatId, '⚠️ توجد لعبة جماعية أخرى شغالة في هذا القروب.'); return null; }\n    if (!activeLock && !lockBigGame(chatId, 'telegram-games', 'تحديات الصور')) { await sendMessage(chatId, '⚠️ توجد لعبة جماعية أخرى شغالة في هذا القروب.'); return null; }\n    const session = getOrCreateSession(chatId);", 'exclusive game lock');
+replaceOnce("    const sent = await sendPhoto(chatId, pngBuffer, '');",
+"    const sent = await sendPhoto(chatId, pngBuffer, '', { inline_keyboard: [[{ text: '\\u200B', callback_data: 'tgames:noop' }]] });", 'initial blank winner button');
+replaceOnce("      session.active = false;\n      const answerLabel = getRoundAnswerText(round);",
+"      session.active = false;\n      unlockBigGame(chatId, 'telegram-games');\n      const answerLabel = getRoundAnswerText(round);", 'timeout lock release');
+replaceOnce("  async function handleTextMessage({ chatId, messageId, userName, text }) {",
+"  async function handleTextMessage({ chatId, messageId, userId, username, userName, text }) {", 'user identity');
+const winnerCode = "        unlockBigGame(chatId, 'telegram-games');\n        if (round.messageId && editMessageReplyMarkup && userId) {\n          const profileUrl = username ? 'https://t.me/' + username : 'tg://user?id=' + userId;\n          await editMessageReplyMarkup(chatId, round.messageId, { inline_keyboard: [[{ text: displayName, url: profileUrl }]] });\n        }";
+const marker = "        clearTimers(session);\n        await safeReact(chatId, messageId, '👏');";
+if (engine.split(marker).length - 1 !== 3) throw new Error('Expected three winner branches');
+engine = engine.replaceAll(marker, "        clearTimers(session);\n" + winnerCode + "\n        await safeReact(chatId, messageId, '👏');");
+replaceOnce("      userId: ctx.from?.id,\n      userName: getDisplayName(ctx.from),",
+"      userId: ctx.from?.id,\n      username: ctx.from?.username,\n      userName: getDisplayName(ctx.from),", 'grammy user identity');
+replaceOnce("    sendPhoto: async (chatId, photoBuffer, caption) => {",
+"    sendPhoto: async (chatId, photoBuffer, caption, replyMarkup) => {", 'grammy sendPhoto signature');
+replaceOnce("        caption ? { caption } : undefined",
+"        { ...(caption ? { caption } : {}), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }", 'grammy sendPhoto markup');
+replaceOnce("    sendMessage: (chatId, text) => bot.api.sendMessage(chatId, text),",
+"    sendMessage: (chatId, text) => bot.api.sendMessage(chatId, text),\n    editMessageReplyMarkup: (chatId, messageId, replyMarkup) => bot.api.editMessageReplyMarkup(chatId, messageId, replyMarkup),", 'grammy edit markup adapter');
+fs.writeFileSync(enginePath, engine, 'utf8');
+console.log('Prepared five Telegram image games and assets.');
