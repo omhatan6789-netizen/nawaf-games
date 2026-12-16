@@ -42,6 +42,7 @@ import { handleLetterCellsMessage, handleLetterCellsCallback } from "./games/let
 import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback } from "./games/image-quiz.js";
 import { handleKeyboardGameMessage } from "./games/keyboard-game.js";
 import { handleNodotsMessage } from "./games/nodots-game.js";
+import { attachTelegramGamesBot, handleTelegramGamesMessage } from "./games/telegram-games.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 import { createQuranGame } from "./games/quran-game.js";
 import { createZallahGame } from "./games/zallah-game.js";
@@ -56,6 +57,7 @@ export function createBot() {
   }
 
   const bot = new Bot(token);
+  attachTelegramGamesBot(bot);
   const quranGame = createQuranGame(bot);
   const zallahGame = createZallahGame(bot);
   bot.api.config.use(async (prev, method, payload, signal) => prev(method, await applyButtonColors(payload), signal));
@@ -119,6 +121,7 @@ export function createBot() {
   });
 
   bot.callbackQuery(/^nodots:solved$/, async (ctx) => { await ctx.answerCallbackQuery(); });
+  bot.callbackQuery(/^tgames:noop$/, async (ctx) => { await ctx.answerCallbackQuery(); });
 
   bot.on("inline_query", (ctx) => handleInlineGamesQuery(ctx, quranGame));
   bot.on("chosen_inline_result", (ctx) => handleInlineGameChosen(ctx, quranGame));
@@ -190,6 +193,7 @@ export function createBot() {
       if (await handleLetterCellsMessage(ctx)) return;
       if (await handleKeyboardGameMessage(ctx)) return;
       if (await handleNodotsMessage(ctx)) return;
+      if (await handleTelegramGamesMessage(ctx)) return;
       if (await handleImageQuizMessage(ctx)) return;
       if (await handleImageQuizPhoto(ctx)) return;
       if (await handleDemonNawafMessage(ctx)) return;
