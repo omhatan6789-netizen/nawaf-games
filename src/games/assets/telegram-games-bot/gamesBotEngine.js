@@ -3,6 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderGameCardPng } from './renderCards.js';
 import { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';
+import { addPoints } from '../../../points.js';
+
+const POINTS_REWARD = 30;
+const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
+function formatSubscriptPoints(value) {
+  return String(Math.max(0, Number(value) || 0)).replace(/\d/g, digit => SUBSCRIPT_DIGITS[Number(digit)]);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -481,7 +488,7 @@ export function createGamesBotHandler({
     return false;
   }
 
-  async function handleTextMessage({ chatId, messageId, userId, username, userName, text }) {
+  async function handleTextMessage({ chatId, messageId, userId, username, user, userName, text }) {
     const clean = String(text || '').trim().replace(/\s+/g, ' ').replace(/@\S+$/, '');
     if (!clean) return false;
 
@@ -549,7 +556,15 @@ export function createGamesBotHandler({
           await editMessageReplyMarkup(chatId, round.messageId, { inline_keyboard: [[{ text: displayName, url: profileUrl }]] });
         }
         await safeReact(chatId, messageId, '👏');
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\n\n✅ ${round.entry.country}`);
+        let balance;
+        try {
+          balance = await addPoints(user || { id: userId, username, first_name: displayName }, POINTS_REWARD);
+        } catch (error) {
+          console.error('Telegram image games points award failed:', error);
+          await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.country}\\n⚠️ تعذر إضافة النقاط حاليًا.`);
+          return true;
+        }
+        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.country} ${formatSubscriptPoints(balance)}`);
         return true;
       }
       return false;
@@ -566,7 +581,15 @@ export function createGamesBotHandler({
           await editMessageReplyMarkup(chatId, round.messageId, { inline_keyboard: [[{ text: displayName, url: profileUrl }]] });
         }
         await safeReact(chatId, messageId, '👏');
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\n\n✅ ${round.entry.answers[0]}`);
+        let balance;
+        try {
+          balance = await addPoints(user || { id: userId, username, first_name: displayName }, POINTS_REWARD);
+        } catch (error) {
+          console.error('Telegram image games points award failed:', error);
+          await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.answers[0]}\\n⚠️ تعذر إضافة النقاط حاليًا.`);
+          return true;
+        }
+        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.answers[0]} ${formatSubscriptPoints(balance)}`);
         return true;
       }
       return false;
@@ -583,7 +606,15 @@ export function createGamesBotHandler({
           await editMessageReplyMarkup(chatId, round.messageId, { inline_keyboard: [[{ text: displayName, url: profileUrl }]] });
         }
         await safeReact(chatId, messageId, '👏');
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\n\n✅ ${round.entry.word}`);
+        let balance;
+        try {
+          balance = await addPoints(user || { id: userId, username, first_name: displayName }, POINTS_REWARD);
+        } catch (error) {
+          console.error('Telegram image games points award failed:', error);
+          await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.word}\\n⚠️ تعذر إضافة النقاط حاليًا.`);
+          return true;
+        }
+        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.word} ${formatSubscriptPoints(balance)}`);
         return true;
       }
       return false;
