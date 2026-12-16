@@ -31,7 +31,7 @@ function replaceOnce(before, after, label) {
   };
   const needle = fallbackNeedles[label];
   if (needle) {
-    const line = engine.split('\\n').find((value) => value.includes('إجابة صحيحة!!') && value.includes(needle));
+    const line = engine.split('\n').find((value) => value.includes('إجابة صحيحة!!') && value.includes(needle));
     if (line) {
       engine = engine.replace(line, after);
       return;
