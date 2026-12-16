@@ -29,13 +29,14 @@ jobs:
           unzip -oq "imports/nawaf-darts-project.zip" -d games-src/darts-source
           unzip -oq "imports/al-batates-game.zip" -d games-src/chips
           unzip -oq "imports/nawaf-games-pool-gems-merged.zip" -d .
+          node scripts/prepare-telegram-games.mjs
 
       - name: Commit extracted source
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add games-src
+          git add games-src src/games/assets/telegram-games-bot
           if git diff --cached --quiet; then
             echo "No extracted source changes."
             exit 0
