@@ -14,7 +14,7 @@ const handler = createGamesBotHandler({
   reactToMessage: (chatId, messageId, emoji) =>
     api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }]),
   editMessageReplyMarkup: (chatId, messageId, replyMarkup) =>
-    api.editMessageReplyMarkup(chatId, messageId, replyMarkup),
+    api.editMessageReplyMarkup(chatId, messageId, { reply_markup: replyMarkup }),
 });
 
 export function attachTelegramGamesBot(bot) {
