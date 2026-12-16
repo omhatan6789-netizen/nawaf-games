@@ -24,7 +24,7 @@ function replaceOnce(before, after, label) {
   engine = engine.replace(before, after);
 }
 replaceOnce("import { renderGameCardPng } from './renderCards.js';",
-"import { renderGameCardPng } from './renderCards.js';\nimport { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';", 'big-game lock import');
+"import { renderGameCardPng } from './renderCards.js';\nimport { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';\nimport { addPoints } from '../../../points.js';", 'big-game lock and points imports');
 replaceOnce("  reactToMessage,\n  roundTimeoutMs = 90000,", "  reactToMessage,\n  editMessageReplyMarkup,\n  roundTimeoutMs = 90000,", 'edit markup option');
 replaceOnce("  async function startGameRound(chatId, gameId) {\n    const session = getOrCreateSession(chatId);",
 "  async function startGameRound(chatId, gameId) {\n    const activeLock = getBigGame(chatId);\n    if (activeLock && activeLock.key !== 'telegram-games') { await sendMessage(chatId, '⚠️ توجد لعبة جماعية أخرى شغالة في هذا القروب.'); return null; }\n    if (!activeLock && !lockBigGame(chatId, 'telegram-games', 'تحديات الصور')) { await sendMessage(chatId, '⚠️ توجد لعبة جماعية أخرى شغالة في هذا القروب.'); return null; }\n    const session = getOrCreateSession(chatId);", 'exclusive game lock');
@@ -34,6 +34,10 @@ replaceOnce("      session.active = false;\n      const answerLabel = getRoundAn
 "      session.active = false;\n      unlockBigGame(chatId, 'telegram-games');\n      const answerLabel = getRoundAnswerText(round);", 'timeout lock release');
 replaceOnce("  async function handleTextMessage({ chatId, messageId, userName, text }) {",
 "  async function handleTextMessage({ chatId, messageId, userId, username, userName, text }) {", 'user identity');
+replaceOnce("const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));", "const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));\\n  const formatPoints = (value) => String(Math.max(0, Number(value) || 0)).replace(/\\\\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]);", 'points formatter');
+replaceOnce("await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.country}`);", "const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);\\n        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.country} ${formatPoints(balance)}`);", 'flags points');
+replaceOnce("await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.answers[0]}`);", "const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);\\n        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.answers[0]} ${formatPoints(balance)}`);", 'word games points');
+replaceOnce("await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.word}`);", "const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);\\n        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏\\n\\n✅ ${round.entry.word} ${formatPoints(balance)}`);", 'scramble points');
 const winnerCode = "        unlockBigGame(chatId, 'telegram-games');\n        if (round.messageId && editMessageReplyMarkup && userId) {\n          const profileUrl = username ? 'https://t.me/' + username : 'tg://user?id=' + userId;\n          await editMessageReplyMarkup(chatId, round.messageId, { inline_keyboard: [[{ text: displayName, url: profileUrl }]] });\n        }";
 const marker = "        clearTimers(session);\n        await safeReact(chatId, messageId, '👏');";
 if (engine.split(marker).length - 1 !== 3) throw new Error('Expected three winner branches');
