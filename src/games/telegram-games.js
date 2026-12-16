@@ -10,7 +10,7 @@ const handler = createGamesBotHandler({
       new InputFile(photoBuffer, "game-card.png"),
       { ...(caption ? { caption } : {}), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }
     ),
-  sendMessage: (chatId, text) => api.sendMessage(chatId, text),
+  sendMessage: (chatId, text, options) => api.sendMessage(chatId, text, options),
   reactToMessage: (chatId, messageId, emoji) =>
     api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }]),
   editMessageReplyMarkup: (chatId, messageId, replyMarkup) =>
