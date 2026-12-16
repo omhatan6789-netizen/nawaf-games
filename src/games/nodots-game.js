@@ -102,7 +102,8 @@ async function startRound(ctx, session) {
   const seq = session.roundSeq;
   try {
     const png = renderCard(session.currentWord);
-    await ctx.api.sendPhoto(ctx.chat.id, new InputFile(png, "nodots.png"));
+    const sent = await ctx.api.sendPhoto(ctx.chat.id, new InputFile(png, "nodots.png"), { reply_markup: { inline_keyboard: [[{ text: "\u200B", callback_data: "nodots:solved" }]] } });
+    session.cardMessageId = sent.message_id;
   } catch (error) {
     session.active = false;
     session.roundLocked = true;
@@ -138,7 +139,8 @@ export async function handleNodotsMessage(ctx) {
       sessions.set(chat.id, session);
     }
     if (session.active && !session.roundLocked && session.currentWord) {
-      const sent = await ctx.api.sendPhoto(chat.id, new InputFile(renderCard(session.currentWord), "nodots.png"), { reply_markup: { inline_keyboard: [[{ text: "\\u200B", callback_data: "nodots:solved" }]] } });\n      session.cardMessageId = sent.message_id;
+      const sent = await ctx.api.sendPhoto(chat.id, new InputFile(renderCard(session.currentWord), "nodots.png"), { reply_markup: { inline_keyboard: [[{ text: "\u200B", callback_data: "nodots:solved" }]] } });
+      session.cardMessageId = sent.message_id;
       return true;
     }
     return await startRound(ctx, session);
@@ -156,6 +158,14 @@ export async function handleNodotsMessage(ctx) {
   clearTimer(session);
   unlockBigGame(chat.id, "nodots");
   await react(ctx, "👏");
+  const winnerName = nameOf(user);
+  if (session.cardMessageId) {
+    try {
+      await ctx.api.editMessageMedia(chat.id, session.cardMessageId, { type: "photo", media: new InputFile(renderSolvedCard(session.currentWord, winnerName), "nodots-solved.png") }, { reply_markup: winnerKeyboard(winnerName) });
+    } catch (error) {
+      console.warn("NoDots solved card edit failed:", error?.description || error?.message || error);
+    }
+  }
   let balance;
   try {
     balance = await addPoints(user, POINTS_REWARD);
@@ -164,7 +174,7 @@ export async function handleNodotsMessage(ctx) {
     await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + winnerName + " 👏\n\n✅ " + session.currentWord.word + "\n⚠️ تعذر إضافة النقاط حاليًا.");
     return true;
   }
-  await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + nameOf(user) + " 👏\n\n✅ " + session.currentWord.word + " " + subscripts(balance));
+  await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + winnerName + " 👏\n\n✅ " + session.currentWord.word + " " + subscripts(balance));
   return true;
 }
 export const nodotsWordsCount = words.length;
