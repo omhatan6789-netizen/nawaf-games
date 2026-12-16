@@ -155,6 +155,7 @@ export function createGamesBotHandler({
 
   const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
   const formatPoints = (value) => String(Math.max(0, Number(value) || 0)).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]);
+  const escapeHtml = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   const CUSTOM_KEYS = ['plural', 'singular', 'opposite', 'scramble', 'flags'];
 
   let customStore = { plural: [], singular: [], opposite: [], scramble: [], flags: [] };
@@ -552,9 +553,9 @@ export function createGamesBotHandler({
         }
         await safeReact(chatId, messageId, '👏');
 const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏
+        await sendMessage(chatId, `إجابة صحيحة!! ${escapeHtml(displayName)} 👏
 
-✅ ${round.entry.country} ${formatPoints(balance)}`);
+✅ ${escapeHtml(round.entry.country)} <code>${formatPoints(balance)}</code>`, { parse_mode: 'HTML' });
         return true;
       }
       return false;
@@ -572,9 +573,9 @@ const balance = await addPoints({ id: userId, username, first_name: displayName,
         }
         await safeReact(chatId, messageId, '👏');
 const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏
+        await sendMessage(chatId, `إجابة صحيحة!! ${escapeHtml(displayName)} 👏
 
-✅ ${round.entry.answers[0]} ${formatPoints(balance)}`);
+✅ ${escapeHtml(round.entry.answers[0])} <code>${formatPoints(balance)}</code>`, { parse_mode: 'HTML' });
         return true;
       }
       return false;
