@@ -1,9 +1,11 @@
 import { InputFile } from "grammy";
 import { createGamesBotHandler } from "./assets/telegram-games-bot/gamesBotEngine.js";
 
+let api;
+
 const handler = createGamesBotHandler({
   sendPhoto: (chatId, photoBuffer, caption, replyMarkup) =>
-    globalThis.__telegramGamesBot.api.sendPhoto(
+    api.sendPhoto(
       chatId,
       new InputFile(photoBuffer, "game-card.png"),
       { ...(caption ? { caption } : {}), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }
@@ -16,7 +18,7 @@ const handler = createGamesBotHandler({
 });
 
 export function attachTelegramGamesBot(bot) {
-  globalThis.__telegramGamesBot = bot;
+  api = bot.api;
   return handler;
 }
 
