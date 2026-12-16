@@ -593,9 +593,9 @@ const balance = await addPoints({ id: userId, username, first_name: displayName,
         }
         await safeReact(chatId, messageId, '👏');
 const balance = await addPoints({ id: userId, username, first_name: displayName, is_bot: false }, 30);
-        await sendMessage(chatId, `إجابة صحيحة!! ${displayName} 👏
+        await sendMessage(chatId, `إجابة صحيحة!! ${escapeHtml(displayName)} 👏
 
-✅ ${round.entry.word} ${formatPoints(balance)}`);
+✅ ${escapeHtml(round.entry.word)} <code>${formatPoints(balance)}</code>`, { parse_mode: 'HTML' });
         return true;
       }
       return false;
