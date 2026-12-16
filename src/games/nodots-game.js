@@ -54,6 +54,15 @@ function renderCard(entry) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#070d1a"/><stop offset=".5" stop-color="#172a4d"/><stop offset="1" stop-color="#060b16"/></linearGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#f7dc94"/><stop offset="1" stop-color="#a87931"/></linearGradient></defs><rect width="900" height="500" rx="30" fill="url(#bg)"/><rect x="20" y="20" width="860" height="460" rx="28" fill="none" stroke="url(#gold)" stroke-width="3"/><rect x="335" y="45" width="230" height="58" rx="15" fill="#142444" stroke="#e5bb76" stroke-width="2"/><text x="450" y="84" text-anchor="middle" fill="#fae09c" font-family="DejaVu Sans" font-size="30" font-weight="bold">بدون نقاط</text><rect x="80" y="130" width="740" height="245" rx="24" fill="#101f3b" stroke="#6b95d1" stroke-width="2"/>' + text + '<text x="450" y="425" text-anchor="middle" fill="#f3d488" font-family="DejaVu Sans" font-size="22">' + (wordCount > 1 ? "أعد النقاط واكتب الإجابة" : "أعد النقاط واكتب الكلمة") + '</text><text x="175" y="455" text-anchor="middle" fill="#f3d488" font-family="DejaVu Sans" font-size="18">الحروف: ' + letterCount + '</text><text x="725" y="455" text-anchor="middle" fill="#f3d488" font-family="DejaVu Sans" font-size="18">الكلمات: ' + wordCount + '</text></svg>';
   return new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: "DejaVu Sans" } }).render().asPng();
 }
+function renderSolvedCard(entry, winner) {
+  const answer = esc(entry.word);
+  const name = esc(winner);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#070d1a"/><stop offset=".5" stop-color="#172a4d"/><stop offset="1" stop-color="#060b16"/></linearGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#f7dc94"/><stop offset="1" stop-color="#a87931"/></linearGradient></defs><rect width="900" height="500" rx="30" fill="url(#bg)"/><rect x="20" y="20" width="860" height="460" rx="28" fill="none" stroke="url(#gold)" stroke-width="3"/><rect x="335" y="45" width="230" height="58" rx="15" fill="#142444" stroke="#e5bb76" stroke-width="2"/><text x="450" y="84" text-anchor="middle" fill="#fae09c" font-family="DejaVu Sans" font-size="30" font-weight="bold">بدون نقاط</text><rect x="80" y="130" width="740" height="245" rx="24" fill="#101f3b" stroke="#6b95d1" stroke-width="2"/><text x="450" y="245" text-anchor="middle" fill="#ffffff" font-family="DejaVu Sans" font-size="58" font-weight="bold">' + answer + '</text><text x="450" y="310" text-anchor="middle" fill="#7de0a5" font-family="DejaVu Sans" font-size="28" font-weight="bold">تم حل السؤال!</text><text x="450" y="425" text-anchor="middle" fill="#f3d488" font-family="DejaVu Sans" font-size="27">الفائز: ' + name + '</text></svg>';
+  return new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: "DejaVu Sans" } }).render().asPng();
+}
+function winnerKeyboard(name) {
+  return { inline_keyboard: [[{ text: name, callback_data: "nodots:solved" }]] };
+}
 function clearTimer(session) {
   if (session.timer) clearTimeout(session.timer);
   session.timer = null;
@@ -129,7 +138,7 @@ export async function handleNodotsMessage(ctx) {
       sessions.set(chat.id, session);
     }
     if (session.active && !session.roundLocked && session.currentWord) {
-      await ctx.api.sendPhoto(chat.id, new InputFile(renderCard(session.currentWord), "nodots.png"));
+      const sent = await ctx.api.sendPhoto(chat.id, new InputFile(renderCard(session.currentWord), "nodots.png"), { reply_markup: { inline_keyboard: [[{ text: "\\u200B", callback_data: "nodots:solved" }]] } });\n      session.cardMessageId = sent.message_id;
       return true;
     }
     return await startRound(ctx, session);
@@ -152,7 +161,7 @@ export async function handleNodotsMessage(ctx) {
     balance = await addPoints(user, POINTS_REWARD);
   } catch (error) {
     console.error("NoDots points award failed:", error);
-    await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + nameOf(user) + " 👏\n\n✅ " + session.currentWord.word + "\n⚠️ تعذر إضافة النقاط حاليًا.");
+    await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + winnerName + " 👏\n\n✅ " + session.currentWord.word + "\n⚠️ تعذر إضافة النقاط حاليًا.");
     return true;
   }
   await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + nameOf(user) + " 👏\n\n✅ " + session.currentWord.word + " " + subscripts(balance));
