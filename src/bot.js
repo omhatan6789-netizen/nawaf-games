@@ -118,7 +118,7 @@ export function createBot() {
     }
   });
 
-  bot.on("inline_query", (ctx) => handleInlineGamesQuery(ctx, quranGame));
+  bot.callbackQuery(/^nodots:solved$/, async (ctx) => { await ctx.answerCallbackQuery(); });\n\n  bot.on("inline_query", (ctx) => handleInlineGamesQuery(ctx, quranGame));
   bot.on("chosen_inline_result", (ctx) => handleInlineGameChosen(ctx, quranGame));
   bot.callbackQuery(/^tmp:/, handleTemporaryMessageCallback);
   bot.callbackQuery(/^wh_(temp|open):/, handleWhisperCallback);
