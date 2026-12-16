@@ -10,11 +10,11 @@ const handler = createGamesBotHandler({
       new InputFile(photoBuffer, "game-card.png"),
       { ...(caption ? { caption } : {}), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }
     ),
-  sendMessage: (chatId, text) => globalThis.__telegramGamesBot.api.sendMessage(chatId, text),
+  sendMessage: (chatId, text) => api.sendMessage(chatId, text),
   reactToMessage: (chatId, messageId, emoji) =>
-    globalThis.__telegramGamesBot.api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }]),
+    api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }]),
   editMessageReplyMarkup: (chatId, messageId, replyMarkup) =>
-    globalThis.__telegramGamesBot.api.editMessageReplyMarkup(chatId, messageId, replyMarkup),
+    api.editMessageReplyMarkup(chatId, messageId, replyMarkup),
 });
 
 export function attachTelegramGamesBot(bot) {
