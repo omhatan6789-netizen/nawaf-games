@@ -15,6 +15,7 @@ const ROUND_MS = 90000;
 const POINTS_REWARD = 30;
 const START_COMMANDS = new Set(["بدون نقاط", "بدون نقطه", "بدون نقطة", "لعبة بدون نقاط", "ابدا بدون نقاط", "ابدأ بدون نقاط"]);
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
+const htmlEscape = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 const nameOf = user => [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim() || user?.username || "لاعب";
 const normalize = value => String(value || "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 function evaluate(guess, entry) {
@@ -171,10 +172,10 @@ export async function handleNodotsMessage(ctx) {
     balance = await addPoints(user, POINTS_REWARD);
   } catch (error) {
     console.error("NoDots points award failed:", error);
-    await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + winnerName + " 👏\n\n✅ " + session.currentWord.word + "\n⚠️ تعذر إضافة النقاط حاليًا.");
+    await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + htmlEscape(winnerName) + " 👏\\n\\n✅ " + htmlEscape(session.currentWord.word) + "\\n⚠️ تعذر إضافة النقاط حاليًا.", { parse_mode: "HTML" });
     return true;
   }
-  await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + winnerName + " 👏\n\n✅ " + session.currentWord.word + " " + subscripts(balance));
+  await ctx.api.sendMessage(chat.id, "إجابة صحيحة!! " + htmlEscape(winnerName) + " 👏\\n\\n✅ " + htmlEscape(session.currentWord.word) + " <code>" + subscripts(balance) + "</code>", { parse_mode: "HTML" });
   return true;
 }
 export const nodotsWordsCount = words.length;
