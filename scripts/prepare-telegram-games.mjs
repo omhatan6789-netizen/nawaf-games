@@ -20,8 +20,24 @@ fs.cpSync(path.join(source, 'fonts'), path.join(dest, 'fonts'), { recursive: tru
 const enginePath = path.join(dest, 'gamesBotEngine.js');
 let engine = fs.readFileSync(enginePath, 'utf8');
 function replaceOnce(before, after, label) {
-  if (!engine.includes(before)) throw new Error('Could not patch ' + label);
-  engine = engine.replace(before, after);
+  if (engine.includes(before)) {
+    engine = engine.replace(before, after);
+    return;
+  }
+  const fallbackNeedles = {
+    'flags points': 'round.entry.country',
+    'word games points': 'round.entry.answers[0]',
+    'scramble points': 'round.entry.word',
+  };
+  const needle = fallbackNeedles[label];
+  if (needle) {
+    const line = engine.split('\\n').find((value) => value.includes('إجابة صحيحة!!') && value.includes(needle));
+    if (line) {
+      engine = engine.replace(line, after);
+      return;
+    }
+  }
+  throw new Error('Could not patch ' + label);
 }
 replaceOnce("import { renderGameCardPng } from './renderCards.js';",
 "import { renderGameCardPng } from './renderCards.js';\nimport { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';\nimport { addPoints } from '../../../points.js';", 'big-game lock and points imports');
