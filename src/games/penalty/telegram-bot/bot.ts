@@ -1,3 +1,4 @@
+import { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';
 import { renderPitchGifBuffer } from '../src/server/gifGenerator.ts';
 import {
   VIDEO_HEIGHT,
