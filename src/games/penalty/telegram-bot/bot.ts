@@ -1,12 +1,6 @@
 import { getBigGame, lockBigGame, unlockBigGame } from '../../big-game-lock.js';
 import { renderPitchGifBuffer } from '../src/server/gifGenerator.ts';
 import {
-  VIDEO_HEIGHT,
-  VIDEO_WIDTH,
-  getVideoDurationSec,
-  renderPitchMp4Buffer,
-} from '../src/server/videoGenerator.ts';
-import {
   ADVANCED_DIRS,
   CLASSIC_DIRS,
   DIR_ARABIC,
@@ -164,32 +158,15 @@ async function tgSendAnimation(
   replyMarkup?: Record<string, unknown>
 ): Promise<TgMessage | null> {
   try {
-    let mediaBlob: Blob;
-    let mediaFilename: string;
-    let isMp4 = false;
-
-    try {
-      const mp4Buffer = await renderPitchMp4Buffer(visual);
-      mediaBlob = new Blob([new Uint8Array(mp4Buffer)], { type: 'video/mp4' });
-      mediaFilename = filename.replace(/\.gif$/i, '.mp4');
-      isMp4 = true;
-    } catch (mp4Err) {
-      console.warn('MP4 render failed, falling back to GIF:', mp4Err);
-      const gifBuffer = await renderPitchGifBuffer(visual);
-      mediaBlob = new Blob([new Uint8Array(gifBuffer)], { type: 'image/gif' });
-      mediaFilename = filename;
-    }
+    const gifBuffer = await renderPitchGifBuffer(visual);
+    const mediaBlob = new Blob([new Uint8Array(gifBuffer)], { type: 'image/gif' });
+    const mediaFilename = filename.replace(/\\.mp4$/i, '.gif');
 
     const form = new FormData();
     form.append('chat_id', String(chatId));
     form.append('animation', mediaBlob, mediaFilename);
     form.append('caption', caption);
     form.append('parse_mode', 'Markdown');
-    if (isMp4) {
-      form.append('width', String(VIDEO_WIDTH));
-      form.append('height', String(VIDEO_HEIGHT));
-      form.append('duration', String(Math.round(getVideoDurationSec(visual.mode))));
-    }
     if (replyMarkup) {
       form.append('reply_markup', JSON.stringify(replyMarkup));
     }
@@ -825,7 +802,7 @@ async function handleTextMessage(msg: TgMessage) {
     state.blueKeeperIdx = 0;
     state.kicks = [];
     state.fazaaLeft = { red: 2, blue: 2 };
-    await tgSendText(chatId, '🎬 جاري تجهيز فيديو بداية الركلة...');
+    await tgSendText(chatId, '🎞️ جاري تجهيز صورة الحركة (GIF) لبداية الركلة...');
     // Do not hold grammY's update handler open while frames are rendered/uploaded.
     void launchKick(state).catch(async (err) => {
       console.error('Penalty kickoff failed:', err);
