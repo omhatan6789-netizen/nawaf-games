@@ -1,5 +1,8 @@
 import { InputFile } from "grammy";
-import sharp from "sharp";
+import { createRequire } from "node:module";
+import { Resvg } from "@resvg/resvg-js";
+const require = createRequire(import.meta.url);
+const { GIFEncoder, applyPalette, quantize } = require("gifenc");
 import { getRankLevel } from "../ranks.js";
 import { addPoints } from "../points.js";
 import { getBigGame, lockBigGame, unlockBigGame } from "./big-game-lock.js";
@@ -28,9 +31,15 @@ function keyboard(chat, g) {
   const b = dirs(g).map((d) => ({ text: EMOJI[d] + " " + AR[d], callback_data: "penalty:direction:" + chat + ":" + d }));
   return { inline_keyboard: g.variant === "advanced" ? [b.slice(0, 2), b.slice(2)] : [b] };
 }
-function svgScene(g, result) {
-  const resultText = result === "goal" ? "GOAL!" : result === "saved" ? "SAVED!" : result === "missed" ? "WIDE!" : "PENALTY SHOOTOUT";
-  const resultColor = result === "goal" ? "#39e58c" : result === "saved" ? "#7fc5ff" : result === "missed" ? "#ffbd66" : "#ffffff";
+function svgScene(g, result, progress = 0) {
+  const direction = g.shooterChoice || "center";
+  const targetX = direction.includes("left") || direction === "left" ? 425 : direction.includes("right") || direction === "right" ? 775 : 600;
+  const targetY = direction.startsWith("top-") ? 285 : direction.startsWith("bottom-") ? 390 : 335;
+  const ballX = result === "ready" ? 600 : result === "missed" ? 600 + progress * 260 : 600 + (targetX - 600) * progress;
+  const ballY = result === "ready" ? 565 : result === "missed" ? 565 - progress * 420 : 565 + (targetY - 565) * progress;
+
+  const resultText = result === "goal" ? "GOAL!" : result === "saved" ? "SAVED!" : result === "missed" ? "WIDE!" : result === "victory" ? "CHAMPIONS!" : "PENALTY SHOOTOUT";
+  const resultColor = result === "goal" || result === "victory" ? "#39e58c" : result === "saved" ? "#7fc5ff" : result === "missed" ? "#ffbd66" : "#ffffff";
   const advanced = g.variant === "advanced";
   const lights = Array.from({length:14}, (_,i) => '<circle cx="' + (35+i*87) + '" cy="' + (185+(i%3)*32) + '" r="5" fill="#d9efff" opacity=".8"/>').join("");
   const lines = Array.from({length:7}, (_,i) => '<path d="M' + (120+i*160) + ' 395v270" stroke="#fff" opacity=".08" stroke-width="2"/>').join("");
@@ -44,15 +53,32 @@ function svgScene(g, result) {
     '<g transform="translate(365 245)" fill="none" stroke="#f2fbff" stroke-width="10"><rect width="470" height="175" rx="6"/><path d="M0 35H470M0 70H470M0 105H470M0 140H470M58 0V175M116 0V175M174 0V175M232 0V175M290 0V175M348 0V175M406 0V175" opacity=".3" stroke-width="2"/></g>' +
     '<g transform="translate(190 340)"><ellipse cx="65" cy="220" rx="80" ry="18" fill="#001b18" opacity=".5"/><circle cx="65" cy="45" r="34" fill="#a36b4c"/><path d="M29 84Q65 65 101 84L119 175H11Z" fill="' + redShirt + '" stroke="#fff" stroke-width="4"/><path d="M28 174L18 220M102 174L112 220" stroke="#111d2a" stroke-width="20" stroke-linecap="round"/><path d="M14 110L-12 158M108 110L137 146" stroke="#a36b4c" stroke-width="18" stroke-linecap="round"/><text x="65" y="139" text-anchor="middle" fill="#fff" font-size="30" font-weight="bold">9</text></g>' +
     '<g transform="translate(880 340)"><ellipse cx="65" cy="220" rx="80" ry="18" fill="#001b18" opacity=".5"/><circle cx="65" cy="45" r="34" fill="#a36b4c"/><path d="M29 84Q65 65 101 84L119 175H11Z" fill="' + blueShirt + '" stroke="#fff" stroke-width="4"/><path d="M28 174L18 220M102 174L112 220" stroke="#111d2a" stroke-width="20" stroke-linecap="round"/><path d="M20 105L-28 75M110 105L158 75" stroke="#a36b4c" stroke-width="18" stroke-linecap="round"/><circle cx="-31" cy="72" r="13" fill="#fff"/><circle cx="161" cy="72" r="13" fill="#fff"/><text x="65" y="139" text-anchor="middle" fill="#fff" font-size="30" font-weight="bold">1</text></g>' +
-    '<circle cx="600" cy="565" r="22" fill="#fff" stroke="#17212c" stroke-width="5"/><path d="M588 558l12-8 12 8-4 15h-16z" fill="#17212c"/>' +
+    '<circle cx="' + ballX + '" cy="' + ballY + '" r="22" fill="#fff" stroke="#17212c" stroke-width="5"/><path d="M' + (ballX-12) + ' ' + (ballY-7) + 'l12-8 12 8-4 15h-16z" fill="#17212c"/>' +
     '<rect x="280" y="24" width="640" height="130" rx="26" fill="#071522" fill-opacity=".94" stroke="#42617a" stroke-width="2"/>' +
     '<text x="600" y="68" text-anchor="middle" fill="#8bcaff" font-size="22" font-family="Arial" letter-spacing="5">NAWAF GAMES</text><text x="600" y="119" text-anchor="middle" fill="' + resultColor + '" font-size="38" font-weight="900" font-family="Arial">' + resultText + '</text>' +
     '<rect x="410" y="165" width="380" height="65" rx="17" fill="#071522" fill-opacity=".95" stroke="#54758d"/><text x="600" y="208" text-anchor="middle" fill="#fff" font-size="30" font-weight="bold" font-family="Arial">RED  ' + g.score.red + '  —  ' + g.score.blue + '  BLUE</text>' +
     '<text x="600" y="655" text-anchor="middle" fill="#e0edf6" font-size="21" font-family="Arial">' + (advanced ? "ADVANCED • 5 DIRECTIONS" : "CLASSIC • 3 DIRECTIONS") + ' | ROUND ' + Math.ceil(g.kickNumber/2) + '</text></svg>';
 }
+async function renderPenaltyGif(g, result) {
+  const frameCount = result === "ready" ? 10 : 12;
+  const encoder = GIFEncoder();
+  for (let i = 0; i < frameCount; i++) {
+    const progress = i / (frameCount - 1);
+    const svg = svgScene(g, result, progress);
+    const rendered = new Resvg(svg, { fitTo: { mode: "width", value: 480 }, font: { loadSystemFonts: true } }).render();
+    const rgba = rendered.pixels;
+    const palette = quantize(rgba, 128);
+    const indexed = applyPalette(rgba, palette);
+    encoder.writeFrame(indexed, rendered.width, rendered.height, {
+      palette, delay: result === "ready" ? 100 : 85, repeat: 0,
+    });
+  }
+  encoder.finish();
+  return Buffer.from(encoder.bytes());
+}
 async function sendScene(api, chat, g, caption, result, withKeyboard) {
-  const photo = await sharp(Buffer.from(svgScene(g, result))).jpeg({quality:88}).toBuffer();
-  return api.sendPhoto(chat, new InputFile(photo, "penalty-shootout.jpg"), {
+  const gif = await renderPenaltyGif(g, result);
+  return api.sendAnimation(chat, new InputFile(gif, "penalty-shootout.gif"), {
     caption, ...(withKeyboard ? {reply_markup:keyboard(chat,g)} : {}),
   });
 }
@@ -62,7 +88,7 @@ function freshGame(chat, variant, ownerId) {
     phase:"registration", players:new Map(), order:[],
     red:{shooters:[],goalies:[]}, blue:{shooters:[],goalies:[]},
     shootIndex:{red:0,blue:0}, goalieIndex:{red:0,blue:0}, usedPlayers:new Set(),
-    score:{red:0,blue:0}, totalRounds:5, kickNumber:1, currentTeam:"red",
+    score:{red:0,blue:0}, totalRounds:variant === "advanced" ? 5 : 3, kickNumber:1, currentTeam:"red",
     currentShooter:null, currentGoalie:null, shooterChoice:null, goalieChoice:null,
     shooterTimedOut:false, goalieTimedOut:false, shooterTask:null, goalieTask:null,
     readyMessageId:null, resolving:false, fazaaLeft:{red:2,blue:2}, fazaaUsedThisKick:false,
@@ -339,7 +365,7 @@ export async function continuePenalties(ctx) {
 async function finishPenaltyGame(api,chat,winner) {
   const g=activePenaltyGames.get(chat);if(!g||g.phase==="finished")return;
   g.phase="finished";cancelTimers(g);activePenaltyGames.delete(chat);unlockBigGame(chat,"penalties");
-  await api.sendMessage(chat,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner)+
+  try { await sendScene(api,chat,g,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner),"victory",false); } catch (e) { console.error("Penalty victory animation failed:",e?.message||e); }\n  await api.sendMessage(chat,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner)+
     "\n\n📊 النتيجة النهائية: 🔴 الأحمر "+g.score.red+" - "+g.score.blue+" الأزرق 🔵");
   const winners=[...new Set([...g[winner].shooters,...g[winner].goalies])],lines=["✨ جوائز الفريق الفائز ✨"];
   for(const id of winners){const player=g.players.get(id);if(!player)continue;try{await addPoints(player,WIN_POINTS);}catch(e){console.error("Penalty award:",e?.message||e);}lines.push("• "+nameOf(player)+" — حصل على "+WIN_POINTS+" نقطة! 🎖️");}
