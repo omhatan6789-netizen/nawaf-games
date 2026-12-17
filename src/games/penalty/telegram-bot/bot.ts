@@ -175,7 +175,7 @@ async function tgSendAnimation(
       isMp4 = true;
     } catch (mp4Err) {
       console.warn('MP4 render failed, falling back to GIF:', mp4Err);
-      const gifBuffer = renderPitchGifBuffer(visual);
+      const gifBuffer = await renderPitchGifBuffer(visual);
       mediaBlob = new Blob([new Uint8Array(gifBuffer)], { type: 'image/gif' });
       mediaFilename = filename;
     }
@@ -825,7 +825,12 @@ async function handleTextMessage(msg: TgMessage) {
     state.blueKeeperIdx = 0;
     state.kicks = [];
     state.fazaaLeft = { red: 2, blue: 2 };
-    await launchKick(state);
+    await tgSendText(chatId, '🎬 جاري تجهيز فيديو بداية الركلة...');
+    // Do not hold grammY's update handler open while frames are rendered/uploaded.
+    void launchKick(state).catch(async (err) => {
+      console.error('Penalty kickoff failed:', err);
+      await tgSendText(chatId, '❌ تعذر تجهيز فيديو الركلة، حاول مرة ثانية.');
+    });
     return;
   }
 
