@@ -6,7 +6,7 @@ import {
   GameVariant,
   PitchVisualState,
   TeamId,
-} from '../../types/telegramBot.ts';
+} from './telegramBot.ts';
 
 export interface PenaltyMediaScenario {
   key: string;
