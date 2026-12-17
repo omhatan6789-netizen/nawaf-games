@@ -1,4 +1,4 @@
-import { Direction, PitchVisualState } from '../types/telegramBot.ts';
+import { Direction, PitchVisualState } from '../../types/telegramBot.ts';
 
 const CROWD_COLORS = [
   '#EF4444',
