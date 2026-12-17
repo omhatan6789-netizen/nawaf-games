@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -132,25 +133,34 @@ export async function renderPitchMp4Buffer(visual: PitchVisualState): Promise<Bu
       }
     });
 
-    try {
-      for (let i = 0; i < totalFrames; i++) {
-        const progress = i / totalFrames;
-        const svg = renderPitchSvgDocument(visual, progress, VIDEO_WIDTH, VIDEO_HEIGHT);
-        const resvg = new Resvg(svg, {
-          fitTo: { mode: 'width', value: VIDEO_WIDTH },
-          font: {
-            ...(fontFiles.length > 0 ? { fontFiles } : {}),
-            loadSystemFonts: true,
-          },
-        });
-        const rendered = resvg.render();
-        proc.stdin?.write(rendered.pixels);
+    // Render frames incrementally: never monopolize the bot's event loop.
+    void (async () => {
+      try {
+        const input = proc.stdin;
+        if (!input) throw new Error('ffmpeg stdin is unavailable');
+        for (let i = 0; i < totalFrames; i++) {
+          const progress = i / totalFrames;
+          const svg = renderPitchSvgDocument(visual, progress, VIDEO_WIDTH, VIDEO_HEIGHT);
+          const resvg = new Resvg(svg, {
+            fitTo: { mode: 'width', value: VIDEO_WIDTH },
+            font: {
+              ...(fontFiles.length > 0 ? { fontFiles } : {}),
+              loadSystemFonts: true,
+            },
+          });
+          const rendered = resvg.render();
+          if (!input.write(rendered.pixels)) {
+            await once(input, 'drain');
+          }
+          // Let Telegram polling and other game handlers run between frames.
+          await new Promise<void>((resolveFrame) => setImmediate(resolveFrame));
+        }
+        input.end();
+      } catch (err) {
+        proc.kill();
+        reject(err);
       }
-      proc.stdin?.end();
-    } catch (err) {
-      proc.kill();
-      reject(err);
-    }
+    })();
   });
 
   if (videoCache.size >= MAX_CACHE_SIZE) {
