@@ -637,6 +637,23 @@ async function handleTextMessage(msg: TgMessage) {
     };
     matches.set(chatId, state);
 
+    // Pre-render both opening-team GIFs while players are joining, so .ابدا
+    // can send a cached animation instead of waiting for frame rendering.
+    void Promise.all([
+      renderPitchGifBuffer({
+        mode: 'ready',
+        variant,
+        kickingTeam: 'red',
+        defendingTeam: 'blue',
+      }),
+      renderPitchGifBuffer({
+        mode: 'ready',
+        variant,
+        kickingTeam: 'blue',
+        defendingTeam: 'red',
+      }),
+    ]).catch((err) => console.error('Penalty GIF warmup failed:', err));
+
     const title =
       variant === 'advanced'
         ? '🔥 تم فتح تسجيل طور «البلنتيات المتطورة» (5 خيارات + .فزعة للحارس مرتين)!'
