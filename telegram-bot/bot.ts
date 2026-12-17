@@ -543,18 +543,24 @@ function formatRosterSummary(players: BotPlayer[], heading: string): string {
   ].join('\n');
 }
 
+function getLockedInlineButtonsForVariant(variant: GameVariant) {
+  const lock = (text: string) => ({ text, callback_data: 'penalty:locked' });
+  if (variant === 'advanced') return { inline_keyboard: [[lock('↖️ يسار فوق'), lock('↗️ يمين فوق')], [lock('↙️ يسار تحت'), lock('🎯 وسط'), lock('↘️ يمين تحت')]] };
+  return { inline_keyboard: [[lock('👈 يسار'), lock('🎯 وسط'), lock('👉 يمين')]] };
+}
+
 function getInlineButtonsForVariant(variant: GameVariant) {
   if (variant === 'advanced') {
     return {
       inline_keyboard: [
         [
-          { text: '↗️ يمين فوق', callback_data: 'penalty:pick:top-right' },
           { text: '↖️ يسار فوق', callback_data: 'penalty:pick:top-left' },
+          { text: '↗️ يمين فوق', callback_data: 'penalty:pick:top-right' },
         ],
         [
-          { text: '↘️ يمين تحت', callback_data: 'penalty:pick:bottom-right' },
-          { text: '🎯 وسط', callback_data: 'penalty:pick:center' },
           { text: '↙️ يسار تحت', callback_data: 'penalty:pick:bottom-left' },
+          { text: '🎯 وسط', callback_data: 'penalty:pick:center' },
+          { text: '↘️ يمين تحت', callback_data: 'penalty:pick:bottom-right' },
         ],
       ],
     };
@@ -562,9 +568,9 @@ function getInlineButtonsForVariant(variant: GameVariant) {
   return {
     inline_keyboard: [
       [
-        { text: '👉 يمين', callback_data: 'penalty:pick:right' },
-        { text: '🎯 وسط', callback_data: 'penalty:pick:center' },
         { text: '👈 يسار', callback_data: 'penalty:pick:left' },
+        { text: '🎯 وسط', callback_data: 'penalty:pick:center' },
+        { text: '👉 يمين', callback_data: 'penalty:pick:right' },
       ],
     ],
   };
@@ -793,8 +799,6 @@ async function finalizeKickOutcome(
       `👥 أبطال الفريق: ${champions.map((c) => escMd(c.name)).join('، ')}`,
       `📊 النتيجة النهائية: 🔴 ${nextRedScore} - ${nextBlueScore} 🔵`,
       ...(deps.addPoints ? ['💰 +30 نقطة لكل لاعب في الفريق الفائز!'] : []),
-      '',
-      'اكتب *بلنتيات* أو *بلنتيات متطورة* لبدء مباراة جديدة.',
     ].join('\n');
 
     const victoryVisual: PitchVisualState = {
@@ -807,16 +811,22 @@ async function finalizeKickOutcome(
     };
 
     // Generate and send MP4 victory celebration video with the winning players jumping
+    const waitingMessage = await tgSendText(state.chatId, 'الفائز بالبطولة هو!! ⏳⏳');
+
     const renderedVictoryVideo = await tgSendRenderedVideo(
       state.chatId,
       victoryVisual,
       `victory_${matchWinner}.mp4`,
       winCaption,
-      false
+      true
     ).catch((err) => {
       console.error('[PENALTY] Victory MP4 render error:', err);
       return { message: null };
     });
+
+    if (waitingMessage.message?.message_id) {
+      await tgCall('deleteMessage', { chat_id: state.chatId, message_id: waitingMessage.message.message_id }).catch(() => {});
+    }
 
     if (!renderedVictoryVideo.message) {
       await tgSendPitchCard(
@@ -1269,6 +1279,11 @@ async function handleCallbackQuery(cb: TgCallbackQuery): Promise<boolean> {
     return false;
   }
 
+  if (data === 'locked') {
+    await tgCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'تم اختيار الزوايا، انتهت الاختيارات.' });
+    return true;
+  }
+
   if (data.startsWith('dist:')) {
     if (state.phase !== 'DISTRIBUTE_CHOICE') {
       await tgCall('answerCallbackQuery', { callback_query_id: cb.id });
@@ -1395,7 +1410,7 @@ async function handleCallbackQuery(cb: TgCallbackQuery): Promise<boolean> {
         state,
         msg.message_id,
         buildKickCaption(state, pair.shooter, pair.keeper, true, true),
-        { inline_keyboard: [] }
+        getLockedInlineButtonsForVariant(state.variant)
       );
 
       await tgSendText(chatId, 'بيصدها الحارس! ولا يسجلها المسدد !! 🔥');
