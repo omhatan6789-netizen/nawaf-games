@@ -1,26 +1,58 @@
-name: Extract penalty archive
+name: Install penalty game
 
 on:
   push:
     paths:
-      - "imports/.extract-penalty-trigger"
+      - "imports/.install-penalty-trigger"
 
 permissions:
   contents: write
 
 jobs:
-  extract:
+  install:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract archive
+      - name: Install game files and connect handlers
         run: |
-          mkdir -p imports/penalty-extracted
-          unzip -o imports/penalty-bot-game.zip -d imports/penalty-extracted
-      - name: Commit extracted source files
+          set -e
+          mkdir -p telegram-bot src/types src/shared src/server/fonts
+          cp imports/penalty-extracted/telegram-bot/bot.ts telegram-bot/bot.ts
+          cp imports/penalty-extracted/src/types/telegramBot.ts src/types/telegramBot.ts
+          cp imports/penalty-extracted/src/shared/pitchSvgRenderer.ts src/shared/pitchSvgRenderer.ts
+          cp imports/penalty-extracted/src/server/imageGenerator.ts src/server/imageGenerator.ts
+          cp imports/penalty-extracted/src/server/videoGenerator.ts src/server/videoGenerator.ts
+          cp imports/penalty-extracted/src/server/fonts/*.ttf src/server/fonts/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/bot.js")
+          s = p.read_text()
+          imp = 'import { handlePenaltyMessage, handlePenaltyCallback } from "../telegram-bot/bot.ts";'
+          anchor = 'import { createZallahGame } from "./games/zallah-game.js";'
+          if imp not in s:
+              if anchor not in s: raise SystemExit("Could not find bot.js import anchor")
+              s = s.replace(anchor, anchor + "\\n" + imp, 1)
+          cb = '''  bot.callbackQuery(/^penalty:/, async (ctx) => {
+              if (!(await handlePenaltyCallback(ctx))) await ctx.answerCallbackQuery();
+            });'''
+          cb_anchor = '  bot.callbackQuery(/^dn:/, handleDemonNawafCallback);'
+          if cb not in s:
+              if cb_anchor not in s: raise SystemExit("Could not find callback handler anchor")
+              s = s.replace(cb_anchor, cb_anchor + "\\n" + cb, 1)
+          msg = '      if (await handlePenaltyMessage(ctx)) return;'
+          msg_anchor = '      if (await handleWordRaceMessage(ctx)) return;'
+          if msg not in s:
+              if msg_anchor not in s: raise SystemExit("Could not find message handler anchor")
+              s = s.replace(msg_anchor, msg_anchor + "\\n" + msg, 1)
+          p.write_text(s)
+          PY
+          rm -rf imports/penalty-extracted
+          rm -f imports/.extract-penalty-trigger imports/.install-penalty-trigger
+          rm -f .github/workflows/extract-penalty-archive.yml
+      - name: Commit installed game
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add imports/penalty-extracted
-          git commit -m "Extract penalty game archive for integration" || exit 0
+          git add telegram-bot src/bot.js src/types/telegramBot.ts src/shared/pitchSvgRenderer.ts src/server/imageGenerator.ts src/server/videoGenerator.ts src/server/fonts imports .github/workflows
+          git commit -m "Add penalty game with PNG shots and MP4 victory"
           git push
