@@ -824,8 +824,8 @@ async function finalizeKickOutcome(
       return { message: null };
     });
 
-    if (waitingMessage.message?.message_id) {
-      await tgCall('deleteMessage', { chat_id: state.chatId, message_id: waitingMessage.message.message_id }).catch(() => {});
+    if (waitingMessage?.message_id) {
+      await tgCall('deleteMessage', { chat_id: state.chatId, message_id: waitingMessage.message_id }).catch(() => {});
     }
 
     if (!renderedVictoryVideo.message) {
@@ -1458,7 +1458,7 @@ async function handleCallbackQuery(cb: TgCallbackQuery): Promise<boolean> {
       state,
       msg.message_id,
       buildKickCaption(state, pair.shooter, pair.keeper, true, true),
-      { inline_keyboard: [] }
+      getLockedInlineButtonsForVariant(state.variant)
     );
 
     await tgSendText(chatId, 'بيصدها الحارس! ولا يسجلها المسدد !! 🔥');
