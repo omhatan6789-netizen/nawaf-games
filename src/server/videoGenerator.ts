@@ -9,13 +9,13 @@ import { Resvg } from '@resvg/resvg-js';
 import { renderPitchSceneSvg } from '../shared/pitchSvgRenderer.ts';
 import { PitchVisualState } from '../types/telegramBot.ts';
 
-export const VIDEO_WIDTH = 800;
-export const VIDEO_HEIGHT = 450;
-export const VICTORY_VIDEO_DURATION_SEC = 4;
+export const VIDEO_WIDTH = 640;
+export const VIDEO_HEIGHT = 360;
+export const VICTORY_VIDEO_DURATION_SEC = 2;
 
-const LOOP_FRAMES = 28;
-const VIDEO_FPS = 14;
-const LOOP_REPEATS = 2; // 28 * 2 / 14fps = 4 seconds seamless MP4
+const LOOP_FRAMES = 18;
+const VIDEO_FPS = 12;
+const LOOP_REPEATS = 1; // 18 / 12fps = 1.5 seconds
 
 const FONT_FILES = collectAvailableFontFiles();
 const videoCache = new Map<string, Buffer>();
