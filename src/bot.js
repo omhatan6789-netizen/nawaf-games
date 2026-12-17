@@ -45,6 +45,7 @@ import { attachTelegramGamesBot, handleTelegramGamesMessage } from "./games/tele
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 import { createQuranGame } from "./games/quran-game.js";
 import { createZallahGame } from "./games/zallah-game.js";
+import { ensurePenaltyMediaSchema, handlePenaltyTextMessage, handlePenaltyCallbackQuery } from "./games/penalty/bot.ts";
 
 
 const aliasExecutionKeys = new Set();
@@ -57,6 +58,7 @@ export function createBot() {
   }
 
   const bot = new Bot(token);
+  ensurePenaltyMediaSchema().catch(error => console.error("[PENALTY] Schema initialization failed:", error));
 
   attachTelegramGamesBot(bot);
   const quranGame = createQuranGame(bot);
@@ -142,6 +144,7 @@ export function createBot() {
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
+  bot.callbackQuery(/^penalty:/, async (ctx) => { await handlePenaltyCallbackQuery(ctx.callbackQuery); });
   bot.callbackQuery(/^cmdmenu:/, async (ctx) => { await handleCommandsMenuCallback(ctx); });
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
@@ -176,6 +179,7 @@ export function createBot() {
     try {
       clearStartEditorSessionForCommand(ctx);
 
+      if (ctx.message && await handlePenaltyTextMessage(ctx.message)) return;
       if (await handlePoolGemsCommand(ctx)) return;
       if (await handleButtonColorMessage(ctx)) return;
       if (await handleSendMessage(ctx)) return;
