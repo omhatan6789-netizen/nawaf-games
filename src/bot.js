@@ -36,7 +36,6 @@ import { handleXoMessage, handleXoCallback } from "./games/xo.js";
 import { handleHideAndSeekMessage, handleHideAndSeekCallback } from "./games/hide-and-seek.js";
 import { handleBigGameRouterMessage } from "./games/big-game-router.js";
 import { handleLiarMessage, handleLiarCallback } from "./games/liar.js";
-import { handlePenaltyMessage, handlePenaltyDirectionMessage, handlePenaltyDirectionCallback, handlePenaltyDistributionCallback } from "./games/penalties.js";
 import { handleWordRaceMessage, handleWordRaceCallback } from "./games/word-race.js";
 import { handleLetterCellsMessage, handleLetterCellsCallback } from "./games/letter-cells.js";
 import { handleImageQuizMessage, handleImageQuizPhoto, handleImageQuizCallback } from "./games/image-quiz.js";
@@ -134,8 +133,6 @@ export function createBot() {
   bot.callbackQuery(/^liar:/, handleLiarCallback);
   bot.callbackQuery(/^liar_vote:/, handleLiarCallback);
   bot.callbackQuery(/^liar_guess:/, handleLiarCallback);
-  bot.callbackQuery(/^penalty:distribution:/, handlePenaltyDistributionCallback);
-  bot.callbackQuery(/^penalty:direction:/, handlePenaltyDirectionCallback);
   bot.callbackQuery(/^wr:/, handleWordRaceCallback);
   bot.callbackQuery(/^qw:/, quranGame.handleCallback);
   bot.callbackQuery(/^zl:/, zallahGame.handleCallback);
@@ -186,7 +183,6 @@ export function createBot() {
       if (await handleRpsMessage(ctx)) return;
       if (await handleXoMessage(ctx)) return;
       if (await handleLiarMessage(ctx)) return;
-      if (await handlePenaltyMessage(ctx)) return;
       if (await handleWordRaceMessage(ctx)) return;
       if (await quranGame.handleMessage(ctx)) return;
       if (await zallahGame.handleMessage(ctx)) return;
@@ -198,7 +194,6 @@ export function createBot() {
       if (await handleImageQuizPhoto(ctx)) return;
       if (await handleDemonNawafMessage(ctx)) return;
       if (await handleBigGameRouterMessage(ctx)) return;
-      if (await handlePenaltyDirectionMessage(ctx)) return;
       if (await handleHideAndSeekMessage(ctx)) return;
       if (await handleDeveloperPanelMessage(ctx)) return;
       if (await handleDeveloperPanelCommand(ctx)) return;
