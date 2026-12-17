@@ -38,7 +38,7 @@ function getCacheKey(visual: PitchVisualState): string {
   ].join('|');
 }
 
-export function renderPitchGifBuffer(visual: PitchVisualState): Buffer {
+export async function renderPitchGifBuffer(visual: PitchVisualState): Promise<Buffer> {
   const cacheKey = getCacheKey(visual);
   const cached = gifCache.get(cacheKey);
   if (cached) {
@@ -71,6 +71,8 @@ export function renderPitchGifBuffer(visual: PitchVisualState): Buffer {
       delay: delayMs,
       repeat: 0,
     });
+    // Keep fallback GIF generation from blocking unrelated bot messages.
+    await new Promise<void>((resolveFrame) => setImmediate(resolveFrame));
   }
 
   encoder.finish();
