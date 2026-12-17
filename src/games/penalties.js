@@ -365,7 +365,8 @@ export async function continuePenalties(ctx) {
 async function finishPenaltyGame(api,chat,winner) {
   const g=activePenaltyGames.get(chat);if(!g||g.phase==="finished")return;
   g.phase="finished";cancelTimers(g);activePenaltyGames.delete(chat);unlockBigGame(chat,"penalties");
-  try { await sendScene(api,chat,g,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner),"victory",false); } catch (e) { console.error("Penalty victory animation failed:",e?.message||e); }\n  await api.sendMessage(chat,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner)+
+  try { await sendScene(api,chat,g,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner),"victory",false); } catch (e) { console.error("Penalty victory animation failed:",e?.message||e); }
+  await api.sendMessage(chat,"🏆 انتهت مباراة البلنتيات! 🏆\n\n🎉 الفائز: "+teamName(winner)+
     "\n\n📊 النتيجة النهائية: 🔴 الأحمر "+g.score.red+" - "+g.score.blue+" الأزرق 🔵");
   const winners=[...new Set([...g[winner].shooters,...g[winner].goalies])],lines=["✨ جوائز الفريق الفائز ✨"];
   for(const id of winners){const player=g.players.get(id);if(!player)continue;try{await addPoints(player,WIN_POINTS);}catch(e){console.error("Penalty award:",e?.message||e);}lines.push("• "+nameOf(player)+" — حصل على "+WIN_POINTS+" نقطة! 🎖️");}
