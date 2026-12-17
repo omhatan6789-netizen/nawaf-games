@@ -45,7 +45,6 @@ import { attachTelegramGamesBot, handleTelegramGamesMessage } from "./games/tele
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 import { createQuranGame } from "./games/quran-game.js";
 import { createZallahGame } from "./games/zallah-game.js";
-import { handlePenaltyTextMessage, handlePenaltyCallbackQuery } from "./games/penalty/telegram-bot/bot.ts";
 
 const aliasExecutionKeys = new Set();
 
@@ -120,7 +119,6 @@ export function createBot() {
     }
   });
 
-  bot.callbackQuery(/^penalty:/, async (ctx) => { if (!(await handlePenaltyCallbackQuery(ctx.callbackQuery))) await ctx.answerCallbackQuery(); });
   bot.callbackQuery(/^nodots:solved$/, async (ctx) => { await ctx.answerCallbackQuery(); });
   bot.callbackQuery(/^tgames:noop$/, async (ctx) => { await ctx.answerCallbackQuery(); });
 
@@ -174,7 +172,6 @@ export function createBot() {
   bot.on("message", async (ctx) => {
     try {
       clearStartEditorSessionForCommand(ctx);
-      if (ctx.message && await handlePenaltyTextMessage(ctx.message)) return;
       if (await handlePoolGemsCommand(ctx)) return;
       if (await handleButtonColorMessage(ctx)) return;
       if (await handleSendMessage(ctx)) return;
