@@ -245,7 +245,7 @@ async function chooseDirection(api,chat,userId,direction,ctx=null) {
   if(!g||g.phase!=="shootout"||g.resolving){await answer("❌ لا توجد ركلة نشطة.",true);return false;}
   if(!dirs(g).includes(direction)){await answer("❌ هذا الاتجاه غير متاح في هذا الطور.",true);return true;}
   if(!g.players.has(userId)){await answer("❌ أنت لست مشاركًا في المباراة.",true);return true;}
-  if(ctx?.callbackQuery?.message?.message_id!==g.readyMessageId){await answer("هذه الركلة قديمة.",true);return true;}
+  if(ctx && ctx.callbackQuery?.message?.message_id!==g.readyMessageId){await answer("هذه الركلة قديمة.",true);return true;}
   if(userId===g.currentShooter){
     if(g.shooterChoice){await answer("❌ اخترت اتجاهك بالفعل.");return true;}
     g.shooterChoice=direction;cancel(g,"shooterTask");
