@@ -1,7 +1,7 @@
 import { activeHideGames, joinHideGame, beginHideGame, endHideGame } from "./hide-and-seek.js";
 import { getBigGame } from "./big-game-lock.js";
 import { activeLiarGames, joinLiarGame, leaveLiarGame, beginLiarGame, endLiarGame, forceLiarVoting } from "./liar.js";
-import { activePenaltyGames, joinPenaltyGame, distributePenalties, manualTeamCommand, beginPenalties, continuePenalties, endPenaltyGame } from "./penalties.js";
+import { activePenaltyGames, joinPenaltyGame, leavePenaltyGame, distributePenalties, manualTeamCommand, beginPenalties, continuePenalties, endPenaltyGame, usePenaltyFazaa } from "./penalties.js";
 import { activeWordRaces, handleWordRaceRouter } from "./word-race.js";
 import { activeImageQuizzes, handleImageQuizRouter } from "./image-quiz.js";
 
@@ -30,7 +30,8 @@ export async function handleBigGameRouterMessage(ctx) {
     if (game === "image_quiz") return handleImageQuizRouter(ctx, text);
     return false;
   }
-  if (text === ".خروج") {
+  if (text === ".خروج" || text === "خروج") {
+    if (game === "penalties") return leavePenaltyGame(ctx);
     if (game === "liar") return leaveLiarGame(ctx);
     if (game === "word_race") return handleWordRaceRouter(ctx, text);
     if (game === "image_quiz") return handleImageQuizRouter(ctx, text);
@@ -42,6 +43,10 @@ export async function handleBigGameRouterMessage(ctx) {
     if (game === "penalties") return beginPenalties(ctx);
     if (game === "word_race") return handleWordRaceRouter(ctx, text);
     if (game === "image_quiz") return handleImageQuizRouter(ctx, text);
+    return false;
+  }
+  if (text === ".فزعة") {
+    if (game === "penalties") return usePenaltyFazaa(ctx);
     return false;
   }
   if (text === ".وزع") {
