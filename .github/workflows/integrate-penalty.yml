@@ -1,0 +1,58 @@
+name: Integrate penalty bot game
+on:
+  push:
+    paths:
+      - ".github/workflows/integrate-penalty.yml"
+      - "imports/penalty-bot-game.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract and integrate
+        run: |
+          python - <<'PY'
+          import zipfile, pathlib
+          z=zipfile.ZipFile("imports/penalty-bot-game.zip")
+          files={
+            "telegram-bot/bot.ts":"src/games/penalty/telegram-bot/bot.ts",
+            "src/shared/penaltyMediaCatalog.ts":"src/games/penalty/src/shared/penaltyMediaCatalog.ts",
+            "src/shared/pitchSvgRenderer.ts":"src/games/penalty/src/shared/pitchSvgRenderer.ts",
+            "src/types/telegramBot.ts":"src/games/penalty/src/types/telegramBot.ts",
+            "src/types/ffmpeg-static.d.ts":"src/games/penalty/src/types/ffmpeg-static.d.ts",
+            "src/server/videoGenerator.ts":"src/games/penalty/src/server/videoGenerator.ts",
+            "src/server/fonts/DejaVuSans-Bold.ttf":"src/games/penalty/src/server/fonts/DejaVuSans-Bold.ttf",
+            "src/server/fonts/NotoSansArabic-Bold.ttf":"src/games/penalty/src/server/fonts/NotoSansArabic-Bold.ttf"}
+          for a,b in files.items():
+            p=pathlib.Path(b); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(z.read(a))
+          p=pathlib.Path("src/bot.js"); s=p.read_text()
+          imp='import { handlePenaltyTextMessage, handlePenaltyCallbackQuery, ensurePenaltyMediaSchema } from "./games/penalty/telegram-bot/bot.ts";'
+          anchor='import { createZallahGame } from "./games/zallah-game.js";'
+          if imp not in s: s=s.replace(anchor,anchor+"\n"+imp)
+          s=s.replace('  const bot = new Bot(token);','  const bot = new Bot(token);\n  ensurePenaltyMediaSchema().catch(error => console.error("Penalty media schema init failed:", error));')
+          marker='  bot.callbackQuery(/^nodots:solved$/, async (ctx) => { await ctx.answerCallbackQuery(); });'
+          cb='  bot.callbackQuery(/^penalty:/, async (ctx) => { if (!(await handlePenaltyCallbackQuery(ctx.callbackQuery))) await ctx.answerCallbackQuery(); });'
+          if cb not in s: s=s.replace(marker,cb+"\n"+marker)
+          marker='      clearStartEditorSessionForCommand(ctx);'
+          handler='      if (ctx.message && await handlePenaltyTextMessage(ctx.message)) return;'
+          if handler not in s: s=s.replace(marker,marker+"\n"+handler)
+          p.write_text(s)
+          PY
+      - name: Validate
+        run: |
+          node --check src/bot.js
+          test -s src/games/penalty/telegram-bot/bot.ts
+          test -s src/games/penalty/src/server/videoGenerator.ts
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/bot.js src/games/penalty
+          git commit -m "Integrate Telegram penalty game"
+          git push
