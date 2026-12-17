@@ -1056,7 +1056,7 @@ export async function handlePenaltyTextMessage(msg: TgMessage): Promise<boolean>
   const isOpen = text === 'بلنتيات' || text === 'بلنتيات متطورة' || text === 'البلنتيات المتطورة';
   const state = matches.get(Number(msg.chat.id));
   const isGameCommand = new Set(['دخول', '.خروج', 'خروج', '.وزع', '.ابدا', '.ابدأ', '.فزعة', '.كمل', '.انهاء', '.إنهاء']).has(text)
-    || /^\.(?:احمر|ازرق)(?:\\s+\\d+\\*?)+$/.test(text);
+    || /^\.(?:احمر|ازرق)(?:\s+\d+\*?)+$/.test(text);
   if (!isOpen && (!state || !isGameCommand)) return false;
   await handleTextMessage(msg);
   return true;
