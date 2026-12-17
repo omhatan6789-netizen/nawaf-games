@@ -802,11 +802,10 @@ async function handleTextMessage(msg: TgMessage) {
     state.blueKeeperIdx = 0;
     state.kicks = [];
     state.fazaaLeft = { red: 2, blue: 2 };
-    await tgSendText(chatId, '🎞️ جاري تجهيز صورة الحركة (GIF) لبداية الركلة...');
-    // Do not hold grammY's update handler open while frames are rendered/uploaded.
+    // Generate and send the opening GIF silently in the background.
     void launchKick(state).catch(async (err) => {
       console.error('Penalty kickoff failed:', err);
-      await tgSendText(chatId, '❌ تعذر تجهيز فيديو الركلة، حاول مرة ثانية.');
+      await tgSendText(chatId, '❌ تعذر إرسال حركة بداية الركلة، حاول مرة ثانية.');
     });
     return;
   }
