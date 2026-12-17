@@ -508,6 +508,8 @@ async function finalizeKickOutcome(
 
   if (matchWinner) {
     state.phase = 'MATCH_OVER';
+    matches.delete(state.chatId);
+    unlockBigGame(state.chatId, 'penalty');
     const winningPlayers = state.players.filter((p) => p.team === matchWinner);
     const champions: VictoryChampion[] = winningPlayers.map((p) => ({
       name: p.name,
@@ -619,7 +621,18 @@ async function handleTextMessage(msg: TgMessage) {
   let state = matches.get(chatId);
 
   if (text === 'بلنتيات' || text === 'بلنتيات متطورة' || text === 'البلنتيات المتطورة') {
+    const activeLock = getBigGame(chatId);
+    if (activeLock && activeLock.key !== 'penalty') {
+      await tgSendText(chatId, `⚠️ توجد لعبة جماعية أخرى نشطة (${activeLock.name || activeLock.key}). أنهِها أولاً قبل بدء البلنتيات.`);
+      return;
+    }
     if (state) clearTimers(state);
+    if (!state && !lockBigGame(chatId, 'penalty', 'البلنتيات')) {
+      await tgSendText(chatId, '⚠️ توجد لعبة جماعية نشطة في هذه المجموعة.');
+      return;
+    }
+    if (state) unlockBigGame(chatId, 'penalty');
+    if (state && !lockBigGame(chatId, 'penalty', 'البلنتيات')) return;
     const variant: GameVariant = text === 'بلنتيات' ? 'classic' : 'advanced';
     state = {
       chatId,
@@ -699,7 +712,7 @@ async function handleTextMessage(msg: TgMessage) {
     return;
   }
 
-  if (text === '.خروج') {
+  if (text === '.خروج' || text === 'خروج') {
     if (state.phase === 'SHOOTOUT_PICK' || state.phase === 'SUSPENSE_WAIT' || state.phase === 'ROUND_RESULT') {
       await tgSendText(chatId, '⚠️ لا يمكن الخروج بعد بدء ركلات الترجيح!');
       return;
@@ -877,6 +890,7 @@ async function handleTextMessage(msg: TgMessage) {
     }
     clearTimers(state);
     matches.delete(chatId);
+    unlockBigGame(chatId, 'penalty');
     await tgSendText(
       chatId,
       `🛑 تم إنهاء المباراة يدوياً بواسطة الأدمن (${escMd(state.adminName)}) بدون فوز أي فريق.`
