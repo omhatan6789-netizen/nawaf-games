@@ -160,7 +160,7 @@ async function tgSendAnimation(
   try {
     const gifBuffer = await renderPitchGifBuffer(visual);
     const mediaBlob = new Blob([new Uint8Array(gifBuffer)], { type: 'image/gif' });
-    const mediaFilename = filename.replace(/\\.mp4$/i, '.gif');
+    const mediaFilename = filename.replace(/\.mp4$/i, '.gif');
 
     const form = new FormData();
     form.append('chat_id', String(chatId));
