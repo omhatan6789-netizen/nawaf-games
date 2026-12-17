@@ -44,7 +44,7 @@ import { handleNodotsMessage } from "./games/nodots-game.js";
 import { attachTelegramGamesBot, handleTelegramGamesMessage } from "./games/telegram-games.js";
 import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } from "./games/demon-nawaf.js";
 import { createQuranGame } from "./games/quran-game.js";
-import { createZallahGame } from "./games/zallah-game.js";
+import { createZallahGame } from "./games/zallah-game.js";\nimport { handlePenaltyMessage, handlePenaltyCallback } from "../telegram-bot/bot.ts";
 
 
 const aliasExecutionKeys = new Set();
@@ -141,7 +141,9 @@ export function createBot() {
   bot.callbackQuery(/^zl:/, zallahGame.handleCallback);
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
-  bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
+  bot.callbackQuery(/^dn:/, handleDemonNawafCallback);\n  bot.callbackQuery(/^penalty:/, async (ctx) => {
+    if (!(await handlePenaltyCallback(ctx))) await ctx.answerCallbackQuery();
+  });
   bot.callbackQuery(/^cmdmenu:/, async (ctx) => { await handleCommandsMenuCallback(ctx); });
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
@@ -187,7 +189,7 @@ export function createBot() {
       if (await handleRpsMessage(ctx)) return;
       if (await handleXoMessage(ctx)) return;
       if (await handleLiarMessage(ctx)) return;
-      if (await handleWordRaceMessage(ctx)) return;
+      if (await handleWordRaceMessage(ctx)) return;\n      if (await handlePenaltyMessage(ctx)) return;
       if (await quranGame.handleMessage(ctx)) return;
       if (await zallahGame.handleMessage(ctx)) return;
       if (await handleLetterCellsMessage(ctx)) return;
