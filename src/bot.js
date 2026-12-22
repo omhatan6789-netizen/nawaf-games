@@ -1,5 +1,4 @@
 import { Bot } from "grammy";
-import { spawn } from "node:child_process";
 import { handleAiAssistantMessage } from "./ai-assistant.js";
 import { handlePoolGemsCommand } from "./pool-gems.js";
 import { handleButtonColorMessage, applyButtonColors } from "./button-colors.js";
@@ -47,15 +46,6 @@ import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } fr
 import { createQuranGame } from "./games/quran-game.js";
 import { createZallahGame } from "./games/zallah-game.js";
 import { handlePenaltyMessage, handlePenaltyCallback } from "../telegram-bot/bot.ts";
-import {
-  handleUnoStartCommand,
-  handleUnoHelpCommand,
-  handleUnoMessage,
-  handleUnoCallback,
-  handleUnoInlineQuery,
-  handleUnoChosenInlineResult,
-} from "../telegram-uno-addon/unoPlugin.js";
-
 
 const aliasExecutionKeys = new Set();
 
@@ -136,11 +126,9 @@ export function createBot() {
   bot.callbackQuery(/^tgames:noop$/, async (ctx) => { await ctx.answerCallbackQuery(); });
 
   bot.on("inline_query", async (ctx) => {
-  if (await handleUnoInlineQuery(ctx)) return;
   return handleInlineGamesQuery(ctx, quranGame);
 });
   bot.on("chosen_inline_result", async (ctx) => {
-  if (await handleUnoChosenInlineResult(ctx)) return;
   return handleInlineGameChosen(ctx, quranGame);
 });
   bot.callbackQuery(/^tmp:/, handleTemporaryMessageCallback);
@@ -158,7 +146,6 @@ export function createBot() {
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
-  bot.callbackQuery(/^uno_/, handleUnoCallback);
   bot.callbackQuery(/^penalty:/, async (ctx) => {
     if (!(await handlePenaltyCallback(ctx))) await ctx.answerCallbackQuery();
   });
@@ -166,7 +153,6 @@ export function createBot() {
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
   bot.command("start", async (ctx) => {
-    if (await handleUnoStartCommand(ctx)) return;
     if (String(ctx.match || "").trim() === "demon_nawaf") { await startDemonNawaf(ctx); return; }
     if (await handleWhisperStart(ctx)) return;
     try { await recordPrivateStart(ctx); }
@@ -188,25 +174,7 @@ export function createBot() {
   bot.hears("تعديل ستارت", handleStartEditorCommand);
 
   bot.command("help", async (ctx) => {
-    if (await handleUnoHelpCommand(ctx)) return;
     return handleCommandsMenuMessage(ctx);
-  });
-
-  let unoStickerSetupRunning = false;
-  bot.command("setup_uno_stickers", async (ctx) => {
-    if (String(ctx.from?.id || "") !== String(process.env.OWNER_ID || "")) return;
-    if (unoStickerSetupRunning) { await ctx.reply("UNO sticker setup is already running."); return; }
-    unoStickerSetupRunning = true;
-    await ctx.reply("بدأ رفع ملصقات UNO...");
-    const child = spawn(process.execPath, ["telegram-uno-addon/setupStickers.js"], { cwd: process.cwd(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", chunk => { output = (output + chunk.toString()).slice(-12000); console.log("[UNO_STICKER_SETUP]", chunk.toString().trim()); });
-    child.stderr.on("data", chunk => console.error("[UNO_STICKER_SETUP_ERROR]", chunk.toString().trim()));
-    child.on("close", async code => {
-      unoStickerSetupRunning = false;
-      console.log("[UNO_STICKER_SETUP_RESULT]", output);
-      try { await ctx.api.sendMessage(ctx.chat.id, code === 0 ? "انتهى رفع ملصقات UNO. جاري التحقق من النتائج." : "فشل رفع ملصقات UNO. راجع سجل التشغيل."); } catch {}
-    });
   });
 
   bot.command("ping", async (ctx) => {
@@ -216,7 +184,6 @@ export function createBot() {
   bot.on("message", async (ctx) => {
     try {
       clearStartEditorSessionForCommand(ctx);
-      if (await handleUnoMessage(ctx)) return;
 
       if (await handlePoolGemsCommand(ctx)) return;
       if (await handleButtonColorMessage(ctx)) return;
