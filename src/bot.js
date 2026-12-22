@@ -1,4 +1,11 @@
 import { Bot } from "grammy";
+import {
+  handleUnoStartCommand,
+  handleUnoMessage,
+  handleUnoCallback,
+  handleUnoInlineQuery,
+  handleUnoChosenInlineResult,
+} from "../telegram-uno-addon/unoPlugin.js";
 import { handleAiAssistantMessage } from "./ai-assistant.js";
 import { handlePoolGemsCommand } from "./pool-gems.js";
 import { handleButtonColorMessage, applyButtonColors } from "./button-colors.js";
@@ -122,13 +129,16 @@ export function createBot() {
   });
 
 
+  bot.callbackQuery(/^uno_/, handleUnoCallback);
   bot.callbackQuery(/^nodots:solved$/, async (ctx) => { await ctx.answerCallbackQuery(); });
   bot.callbackQuery(/^tgames:noop$/, async (ctx) => { await ctx.answerCallbackQuery(); });
 
   bot.on("inline_query", async (ctx) => {
+  if (await handleUnoInlineQuery(ctx)) return;
   return handleInlineGamesQuery(ctx, quranGame);
 });
   bot.on("chosen_inline_result", async (ctx) => {
+  if (await handleUnoChosenInlineResult(ctx)) return;
   return handleInlineGameChosen(ctx, quranGame);
 });
   bot.callbackQuery(/^tmp:/, handleTemporaryMessageCallback);
@@ -153,6 +163,7 @@ export function createBot() {
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
   bot.command("start", async (ctx) => {
+    if (await handleUnoStartCommand(ctx)) return;
     if (String(ctx.match || "").trim() === "demon_nawaf") { await startDemonNawaf(ctx); return; }
     if (await handleWhisperStart(ctx)) return;
     try { await recordPrivateStart(ctx); }
@@ -184,6 +195,7 @@ export function createBot() {
   bot.on("message", async (ctx) => {
     try {
       clearStartEditorSessionForCommand(ctx);
+      if (await handleUnoMessage(ctx)) return;
 
 
       if (await handlePoolGemsCommand(ctx)) return;

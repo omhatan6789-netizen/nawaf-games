@@ -1,0 +1,10 @@
+{
+  "name": "telegram-uno-addon",
+  "version": "2.1.0",
+  "type": "module",
+  "description": "Telegram Inline UNO plugin for grammY bots (Nawaf Uno) with 114 PNG stickers",
+  "main": "unoPlugin.js",
+  "scripts": {
+    "setup-stickers": "node setupStickers.js"
+  }
+}
