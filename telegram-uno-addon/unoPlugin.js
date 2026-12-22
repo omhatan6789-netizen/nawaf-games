@@ -331,6 +331,14 @@ export function hasActiveUnoGame(chatId) {
   return gamesByChat.has(chatId);
 }
 
+export async function handleUnoHelpCommand(ctx) {
+  if (!ctx.chat || ctx.chat.type === 'private') return false;
+  const game = gamesByChat.get(ctx.chat.id);
+  if (!game) return false;
+  await ctx.api.sendMessage(ctx.chat.id, TEXT[game.lang].help);
+  return true;
+}
+
 /**
  * Call inside nawaf-games bot.command("start", ...) so /start starts a UNO lobby in groups
  * without breaking the bot's existing /start handler.
