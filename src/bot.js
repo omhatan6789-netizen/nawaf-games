@@ -48,6 +48,7 @@ import { createZallahGame } from "./games/zallah-game.js";
 import { handlePenaltyMessage, handlePenaltyCallback } from "../telegram-bot/bot.ts";
 import {
   handleUnoStartCommand,
+  handleUnoHelpCommand,
   handleUnoMessage,
   handleUnoCallback,
   handleUnoInlineQuery,
@@ -185,7 +186,10 @@ export function createBot() {
   bot.on("my_chat_member", trackDeveloperBotChat);
   bot.hears("تعديل ستارت", handleStartEditorCommand);
 
-  bot.command("help", handleCommandsMenuMessage);
+  bot.command("help", async (ctx) => {
+    if (await handleUnoHelpCommand(ctx)) return;
+    return handleCommandsMenuMessage(ctx);
+  });
 
   bot.command("ping", async (ctx) => {
     await ctx.reply("البوت يعمل ✅");
