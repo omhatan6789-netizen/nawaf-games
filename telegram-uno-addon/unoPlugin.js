@@ -381,7 +381,9 @@ export async function handleUnoMessage(ctx) {
     notifySubscribers.get(chatId).add(user.id);
     await ctx.api.sendMessage(
       chatId,
-      lang === 'ar' ? '🔔 سيتم تنبيهك عند فتح قيم جديد!' : '🔔 You will be notified when a new game starts!'
+      lang === 'ar'
+        ? '🔔 اشتركت بالتنبيه. سأرسل لك رسالة خاصة عند إنشاء لعبة UNO جديدة.'
+        : '🔔 You are subscribed. I will DM you when a new UNO game is created.'
     );
     return true;
   }
@@ -396,6 +398,17 @@ export async function handleUnoMessage(ctx) {
     g.actionSeq = 1;
     gamesByChat.set(chatId, g);
     playerActiveChat.set(user.id, chatId);
+    const subscribers = notifySubscribers.get(chatId);
+    if (subscribers?.size) {
+      for (const subscriberId of [...subscribers]) {
+        const delivered = await ctx.api.sendMessage(
+          subscriberId,
+          '🎮 بدأت لعبة UNO جديدة في المجموعة. اكتب /join داخل المجموعة للانضمام.'
+        ).then(() => true).catch(() => false);
+        if (delivered) subscribers.delete(subscriberId);
+      }
+      if (subscribers.size === 0) notifySubscribers.delete(chatId);
+    }
     await ctx.api.sendMessage(chatId, TEXT[g.lang].newGame(), { reply_markup: lobbyMarkup(g.lang) });
     return true;
   }
@@ -424,18 +437,24 @@ export async function handleUnoMessage(ctx) {
   }
 
   if (cmd === '/open') {
+    if (game.phase !== 'lobby') return true;
     game.open = true;
     await ctx.api.sendMessage(chatId, t.opened);
     return true;
   }
 
   if (cmd === '/close') {
+    if (game.phase !== 'lobby') return true;
     game.open = false;
     await ctx.api.sendMessage(chatId, t.closed);
     return true;
   }
 
   if (cmd === '/join') {
+    if (game.phase !== 'lobby') {
+      await ctx.api.sendMessage(chatId, lang === 'ar' ? 'بدأت اللعبة بالفعل، لا يمكن الانضمام الآن.' : 'The game has already started; joining is closed.');
+      return true;
+    }
     if (game.open === false && game.phase === 'lobby') {
       await ctx.api.sendMessage(chatId, t.closed);
       return true;
