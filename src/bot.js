@@ -1,4 +1,5 @@
 import { Bot } from "grammy";
+import { spawn } from "node:child_process";
 import { handleAiAssistantMessage } from "./ai-assistant.js";
 import { handlePoolGemsCommand } from "./pool-gems.js";
 import { handleButtonColorMessage, applyButtonColors } from "./button-colors.js";
@@ -189,6 +190,23 @@ export function createBot() {
   bot.command("help", async (ctx) => {
     if (await handleUnoHelpCommand(ctx)) return;
     return handleCommandsMenuMessage(ctx);
+  });
+
+  let unoStickerSetupRunning = false;
+  bot.command("setup_uno_stickers", async (ctx) => {
+    if (String(ctx.from?.id || "") !== String(process.env.OWNER_ID || "")) return;
+    if (unoStickerSetupRunning) { await ctx.reply("UNO sticker setup is already running."); return; }
+    unoStickerSetupRunning = true;
+    await ctx.reply("بدأ رفع ملصقات UNO...");
+    const child = spawn(process.execPath, ["telegram-uno-addon/setupStickers.js"], { cwd: process.cwd(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", chunk => { output = (output + chunk.toString()).slice(-12000); console.log("[UNO_STICKER_SETUP]", chunk.toString().trim()); });
+    child.stderr.on("data", chunk => console.error("[UNO_STICKER_SETUP_ERROR]", chunk.toString().trim()));
+    child.on("close", async code => {
+      unoStickerSetupRunning = false;
+      console.log("[UNO_STICKER_SETUP_RESULT]", output);
+      try { await ctx.api.sendMessage(ctx.chat.id, code === 0 ? "انتهى رفع ملصقات UNO. جاري التحقق من النتائج." : "فشل رفع ملصقات UNO. راجع سجل التشغيل."); } catch {}
+    });
   });
 
   bot.command("ping", async (ctx) => {
