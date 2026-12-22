@@ -46,13 +46,6 @@ import { handleDemonNawafMessage, handleDemonNawafCallback, startDemonNawaf } fr
 import { createQuranGame } from "./games/quran-game.js";
 import { createZallahGame } from "./games/zallah-game.js";
 import { handlePenaltyMessage, handlePenaltyCallback } from "../telegram-bot/bot.ts";
-import {
-  handleUnoStartCommand,
-  handleUnoMessage,
-  handleUnoCallback,
-  handleUnoInlineQuery,
-  handleUnoChosenInlineResult,
-} from "../telegram-uno-addon/unoPlugin.js";
 
 const aliasExecutionKeys = new Set();
 
@@ -133,11 +126,9 @@ export function createBot() {
   bot.callbackQuery(/^tgames:noop$/, async (ctx) => { await ctx.answerCallbackQuery(); });
 
   bot.on("inline_query", async (ctx) => {
-  if (await handleUnoInlineQuery(ctx)) return;
   return handleInlineGamesQuery(ctx, quranGame);
 });
   bot.on("chosen_inline_result", async (ctx) => {
-  if (await handleUnoChosenInlineResult(ctx)) return;
   return handleInlineGameChosen(ctx, quranGame);
 });
   bot.callbackQuery(/^tmp:/, handleTemporaryMessageCallback);
@@ -155,7 +146,6 @@ export function createBot() {
   bot.callbackQuery(/^hc:/, handleLetterCellsCallback);
   bot.callbackQuery(/^iq:/, handleImageQuizCallback);
   bot.callbackQuery(/^dn:/, handleDemonNawafCallback);
-  bot.callbackQuery(/^uno_/, handleUnoCallback);
   bot.callbackQuery(/^penalty:/, async (ctx) => {
     if (!(await handlePenaltyCallback(ctx))) await ctx.answerCallbackQuery();
   });
@@ -163,7 +153,6 @@ export function createBot() {
   bot.callbackQuery(/^minipanel:/, async (ctx) => { await handleMiniAppPanelCallback(ctx); });
 
   bot.command("start", async (ctx) => {
-    if (await handleUnoStartCommand(ctx)) return;
     if (String(ctx.match || "").trim() === "demon_nawaf") { await startDemonNawaf(ctx); return; }
     if (await handleWhisperStart(ctx)) return;
     try { await recordPrivateStart(ctx); }
@@ -196,7 +185,6 @@ export function createBot() {
     try {
       clearStartEditorSessionForCommand(ctx);
 
-      if (await handleUnoMessage(ctx)) return;
 
       if (await handlePoolGemsCommand(ctx)) return;
       if (await handleButtonColorMessage(ctx)) return;
