@@ -184,6 +184,11 @@ export function createBot() {
   bot.on("my_chat_member", trackDeveloperBotChat);
   bot.hears("تعديل ستارت", handleStartEditorCommand);
 
+  // UNO commands are registered explicitly so they cannot be swallowed by other message handlers.
+  bot.command(["mode", "modes", "helping"], async (ctx) => {
+    await handleUnoMessage(ctx);
+  });
+
   bot.command("help", async (ctx) => {
     return handleCommandsMenuMessage(ctx);
   });

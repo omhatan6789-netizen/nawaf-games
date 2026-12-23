@@ -573,6 +573,17 @@ export async function handleUnoMessage(ctx) {
     return true;
   }
 
+  if (cmd === '/helping') {
+    await ctx.api.sendMessage(chatId,
+      '🃏 UNO — الأوامر:\n/new إنشاء لعبة جديدة\n/join الانضمام\n/start بدء اللعبة\n/mode أو /modes تغيير وضع اللعب (classic / fast / wild / text)\n/lang ar أو /lang en تغيير اللغة\n/open فتح اللوبي\n/close إغلاق اللوبي\n/skip تخطي الدور\n/leave مغادرة اللعبة\n/kill إنهاء اللعبة\n/stickers رابط الملصقات'
+    );
+    return true;
+  }
+
+  if (!game && (cmd === '/mode' || cmd === '/modes')) {
+    await ctx.api.sendMessage(chatId, 'ابدأ لعبة أونو أولاً باستخدام /new، ثم غيّر الوضع قبل بدء الجولة.');
+    return true;
+  }
   if (!game) return false;
 
   if (cmd === '/lang') {
@@ -587,9 +598,17 @@ export async function handleUnoMessage(ctx) {
   }
 
   if (cmd === '/mode' || cmd === '/modes') {
-    if (game.phase !== 'lobby') return true;
+    if (game.phase !== 'lobby') {
+      await ctx.api.sendMessage(chatId, 'يمكن تغيير الوضع قبل بدء الجولة فقط.');
+      return true;
+    }
     const modes = ['classic', 'fast', 'wild', 'text'];
-    game.mode = modes.includes(arg) ? arg : modes[(modes.indexOf(game.mode) + 1) % modes.length];
+    const requestedMode = arg.replace(/^[-/]+/, '');
+    if (requestedMode && modes.includes(requestedMode)) {
+      game.mode = requestedMode;
+    } else {
+      game.mode = modes[(Math.max(0, modes.indexOf(game.mode)) + 1) % modes.length];
+    }
     await ctx.api.sendMessage(chatId, `Mode: ${TEXT[game.lang].modes[game.mode]}`, {
       reply_markup: lobbyMarkup(game.lang),
     });
